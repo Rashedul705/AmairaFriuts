@@ -1,9 +1,46 @@
 'use client';
+import { useState } from 'react';
+import Link from 'next/link';
 
 export default function Contact() {
-  const handleSubmit = (e) => {
+  const [loading, setLoading] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedData, setSubmittedData] = useState({ name: '', message: '' });
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert("Thank you for reaching out! We will contact you back shortly.");
+    setLoading(true);
+    
+    const formData = new FormData(e.target);
+    const data = {
+      name: formData.get('name'),
+      phone: formData.get('phone'),
+      email: formData.get('email'),
+      message: formData.get('message')
+    };
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/contact`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+
+      if (res.ok) {
+        setSubmittedData({ name: data.name, message: data.message });
+        setIsSubmitted(true);
+        e.target.reset();
+      } else {
+        alert("Failed to send message. Please try again.");
+      }
+    } catch (error) {
+      console.error(error);
+      alert("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -31,23 +68,82 @@ export default function Contact() {
 
           {/* Form */}
           <div className="card" style={{ padding: '2rem' }}>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Your Name</label>
-                <input type="text" className="form-control" placeholder="e.g. Rahat Rahman" required />
+            {isSubmitted ? (
+              <div style={{ textAlign: 'center' }}>
+                <svg
+                  style={{ width: '4rem', height: '4rem', color: '#2D5016', margin: '0 auto 1rem' }}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <h3 style={{ color: '#2D5016', marginBottom: '0.5rem', fontSize: '1.5rem' }}>
+                  Thank you, {submittedData.name}! We've received your message.
+                </h3>
+                <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>
+                  Our team will get back to you within 24 hours. We appreciate your patience.
+                </p>
+
+                <div style={{ textAlign: 'left', backgroundColor: '#f9f9f9', padding: '1rem', borderRadius: '8px', marginBottom: '2rem', border: '1px solid #eee' }}>
+                  <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.5rem', fontWeight: 'bold' }}>Your Message</span>
+                  <p style={{ margin: 0, fontStyle: 'italic', color: '#333' }}>"{submittedData.message}"</p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginBottom: '2rem' }}>
+                  <a
+                    href="tel:+8801740414134"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn"
+                    style={{ flex: 1, padding: '0.75rem', backgroundColor: 'transparent', border: '1px solid #2D5016', color: '#2D5016' }}
+                  >
+                    Call Us &rarr;
+                  </a>
+                  <a
+                    href="https://wa.me/8801740414134"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn"
+                    style={{ flex: 1, padding: '0.75rem', backgroundColor: '#25D366', borderColor: '#25D366', color: '#fff' }}
+                  >
+                    WhatsApp &rarr;
+                  </a>
+                </div>
+
+                <Link href="/" className="btn" style={{ width: '100%', backgroundColor: '#2D5016', borderColor: '#2D5016', color: '#fff' }}>
+                  Back to Home
+                </Link>
               </div>
-              <div className="form-group">
-                <label>Email Address</label>
-                <input type="email" className="form-control" placeholder="e.g. name@email.com" required />
-              </div>
-              <div className="form-group">
-                <label>Your Message</label>
-                <textarea className="form-control" rows="4" placeholder="How can we help you?" required></textarea>
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Send Message
-              </button>
-            </form>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <div className="form-group">
+                  <label>Your Name <span style={{ color: 'var(--primary)', marginLeft: '2px' }}>*</span></label>
+                  <input type="text" name="name" className="form-control" placeholder="e.g. Rahat Rahman" required />
+                </div>
+                <div className="form-group">
+                  <label>Phone Number <span style={{ color: 'var(--primary)', marginLeft: '2px' }}>*</span></label>
+                  <input type="tel" name="phone" className="form-control" placeholder="e.g. +880 1740-414134" required />
+                </div>
+                <div className="form-group">
+                  <label>Email Address (Optional)</label>
+                  <input type="email" name="email" className="form-control" placeholder="e.g. name@email.com" />
+                </div>
+                <div className="form-group">
+                  <label>Your Message <span style={{ color: 'var(--primary)', marginLeft: '2px' }}>*</span></label>
+                  <textarea name="message" className="form-control" rows="4" placeholder="How can we help you?" required></textarea>
+                </div>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
+                  {loading ? 'Sending...' : 'Send Message'}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>

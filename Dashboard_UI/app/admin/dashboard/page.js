@@ -82,6 +82,7 @@ export default function UnifiedAdminDashboard() {
   const [customerTab, setCustomerTab] = useState('Successful');
   const [orderTab, setOrderTab] = useState('Successful'); // 'Successful' | 'Abandoned'
   const [tickets, setTickets] = useState([]);
+  const [contactMessages, setContactMessages] = useState([]);
 
   // Mock State Lists (kept in local memory for live interactive panel editing)
   const [categories, setCategories] = useState([
@@ -120,12 +121,6 @@ export default function UnifiedAdminDashboard() {
     { id: '2', title: 'A Guide to Ripening Mangoes Naturally at Home', category: 'DIY Guides', views: 480, author: 'Sarker Zaman' }
   ]);
 
-  // Integration Settings
-  const [integrations, setIntegrations] = useState({
-    facebookPixel: 'pixel_981723491',
-    googleAnalytics: 'G-MEASURE88',
-    whatsappWidget: '8801740414134'
-  });
 
   const [settings, setSettings] = useState({
     siteName: 'Amaira Fruits',
@@ -279,6 +274,13 @@ export default function UnifiedAdminDashboard() {
       }
       if (tickRes.ok) {
         setTickets(await tickRes.json());
+      }
+      
+      const contactRes = await fetch(`${apiUrl}/api/contact`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (contactRes.ok) {
+        setContactMessages(await contactRes.json());
       }
     } catch (error) {
       console.error('Failed to load control center data:', error);
@@ -603,6 +605,28 @@ export default function UnifiedAdminDashboard() {
     }
   };
 
+  const updateContactMessageStatus = async (msgId, newStatus) => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    try {
+      const res = await fetch(`${apiUrl}/api/contact/${msgId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) {
+        setContactMessages(prev => prev.map(m => m._id === msgId ? { ...m, status: newStatus } : m));
+        showModalAlert('Contact message status updated!', 'Status Changed', 'success');
+      } else {
+        showModalAlert('Failed to update contact message status.', 'Error', 'error');
+      }
+    } catch (err) {
+      showModalAlert('Network error occurred.', 'Error', 'error');
+    }
+  };
+
   if (authError) {
     return (
       <div style={{ minHeight: '85vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#e62c2c', gap: '1rem' }}>
@@ -786,7 +810,6 @@ export default function UnifiedAdminDashboard() {
             { id: 'Support', icon: '💬', label: 'Support' },
             { id: 'Notifications', icon: '🔔', label: 'Notifications' },
             { id: 'Staff & Roles', icon: '🔐', label: 'Staff & Roles' },
-            { id: 'Integrations', icon: '🔌', label: 'Integrations' },
             { id: 'Settings', icon: '⚙️', label: 'Settings' },
             { id: 'Backup', icon: '💾', label: 'Backup' }
           ].map(menu => (
@@ -2243,6 +2266,61 @@ export default function UnifiedAdminDashboard() {
                     )}
                   </div>
 
+                  <h3 style={{ marginTop: '3rem' }}>📧 Contact Form Messages</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem' }}>
+                    {contactMessages.map(msg => (
+                      <div key={msg._id} style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', backgroundColor: '#ffffff' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                          <strong>{msg.name}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                            <select 
+                              value={msg.status || 'New Message'} 
+                              onChange={(e) => updateContactMessageStatus(msg._id, e.target.value)}
+                              style={{
+                                padding: '0.2rem 0.5rem',
+                                borderRadius: '4px',
+                                border: '1px solid #ccc',
+                                fontSize: '0.8rem',
+                                backgroundColor: msg.status === 'Resolved' ? '#e6ffed' : msg.status === 'Replied' ? '#fff3cd' : '#fff',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <option value="New Message">New Message</option>
+                              <option value="Replied">Replied</option>
+                              <option value="Resolved">Resolved</option>
+                            </select>
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                              {new Date(msg.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                          {msg.phone && <span>📞 {msg.phone}</span>}
+                          {msg.email && <span>✉️ {msg.email}</span>}
+                        </div>
+                        <p style={{ fontSize: '0.9rem', margin: 0, padding: '0.75rem', backgroundColor: '#f9f9f9', borderRadius: '4px', borderLeft: '3px solid var(--primary)' }}>
+                          "{msg.message}"
+                        </p>
+                        
+                        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
+                          {msg.email && (
+                            <a href={`mailto:${msg.email}`} className="btn btn-outline" style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>
+                              Reply via Email
+                            </a>
+                          )}
+                          {msg.phone && (
+                            <a href={`https://wa.me/${msg.phone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem', backgroundColor: '#25D366', color: 'white', border: 'none' }}>
+                              Reply via WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {contactMessages.length === 0 && (
+                      <p style={{ color: 'var(--text-muted)' }}>No contact messages found.</p>
+                    )}
+                  </div>
+
                   {/* Reply Dialog */}
                   {replyTicketId && (
                     <div style={{ marginTop: '2.5rem', padding: '1.5rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', backgroundColor: '#fafafa' }}>
@@ -2339,37 +2417,6 @@ export default function UnifiedAdminDashboard() {
                         </div>
                       ))}
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* =============================================================== */}
-              {/* 22. INTEGRATIONS TAB */}
-              {/* =============================================================== */}
-              {activeMenu === 'Integrations' && (
-                <div style={{ maxWidth: '600px' }}>
-                  <h3>🔌 Site Integrations Scripts</h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginTop: '1.5rem' }}>
-                    
-                    <div className="form-group">
-                      <label className="form-label">Facebook Conversion Pixel ID</label>
-                      <input type="text" className="form-input" value={integrations.facebookPixel} onChange={e => setIntegrations({ ...integrations, facebookPixel: e.target.value })} />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Google Tag Manager ID</label>
-                      <input type="text" className="form-input" value={integrations.googleAnalytics} onChange={e => setIntegrations({ ...integrations, googleAnalytics: e.target.value })} />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">WhatsApp Live Floating Chat Number</label>
-                      <input type="text" className="form-input" value={integrations.whatsappWidget} onChange={e => setIntegrations({ ...integrations, whatsappWidget: e.target.value })} />
-                    </div>
-
-                    <button onClick={() => showModalAlert('Social media integrations and marketing scripts updated!', 'Settings Updated', 'success')} className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
-                      Update Scripts Tags
-                    </button>
-
                   </div>
                 </div>
               )}

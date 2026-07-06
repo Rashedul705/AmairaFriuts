@@ -4,9 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 import { useState } from 'react';
-import dynamic from 'next/dynamic';
-
-const LiveCountdown = dynamic(() => import('./LiveCountdown'), { ssr: false });
+import LiveCountdown from './LiveCountdown';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
@@ -24,10 +22,10 @@ export default function ProductCard({ product }) {
     <div className="card animate-slide-up">
       <div className="product-img-wrapper">
         {!product.inStock && (
-          <span className="free-del-badge" style={{ backgroundColor: '#dc3545', right: '10px', left: 'auto' }}>Out of Stock</span>
+          <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: '#dc3545', color: 'white', padding: '0.4rem 0.8rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', zIndex: 10, letterSpacing: '0.5px' }}>Out of Stock</span>
         )}
         {product.freeDelivery && (
-          <span className="free-del-badge">Free Delivery</span>
+          <span style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: '#f39c12', color: 'white', padding: '0.4rem 0.8rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', zIndex: 10, letterSpacing: '0.5px' }}>Free Delivery</span>
         )}
         <Link href={`/product/${product.slug}`} style={{ display: 'block', width: '100%', height: '100%', position: 'relative' }}>
           <Image 
@@ -60,10 +58,11 @@ export default function ProductCard({ product }) {
             {product.description}
           </p>
         )}
-        <div className="product-prices" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="product-prices" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
           <span className="price-current">৳ {displayPrice} / kg</span>
           {expiryDate && <LiveCountdown expiryDateString={expiryDate} />}
         </div>
+
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button 
             disabled={!product.inStock || isProcessing}

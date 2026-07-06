@@ -163,8 +163,11 @@ export default function ProductDetails() {
           {/* Left Column: Gallery */}
           <div className="product-gallery" style={{ minWidth: 0, width: '100%' }}>
             <div className="product-img-wrapper" style={{ position: 'relative', borderRadius: '1rem', border: '1px solid var(--border-color)', marginBottom: '1rem', aspectRatio: '1 / 1', maxHeight: '450px', width: '100%', overflow: 'hidden' }}>
+              {!product.inStock && (
+                <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: '#dc3545', color: 'white', padding: '0.4rem 0.8rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', zIndex: 10, letterSpacing: '0.5px' }}>Out of Stock</span>
+              )}
               {product.freeDelivery && (
-                <span className="free-del-badge">Free Delivery</span>
+                <span style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: '#f39c12', color: 'white', padding: '0.4rem 0.8rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', zIndex: 10, letterSpacing: '0.5px' }}>Free Delivery</span>
               )}
               <img src={currentImageUrl} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
@@ -204,10 +207,11 @@ export default function ProductDetails() {
               <span style={{ fontSize: '1.75rem', fontWeight: '800', color: 'var(--primary)' }}>৳ {unitPrice}</span>
               {/* Expiry Date */}
               {product.price_expiry_date && (
-                <div style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>
+                <div style={{ marginTop: '0.5rem', marginBottom: '0.5rem' }}>
                   <LiveCountdown expiryDateString={product.price_expiry_date} />
                 </div>
               )}
+
             </div>
 
             {/* Checkout Card - Moved immediately below the price for best mobile UX */}

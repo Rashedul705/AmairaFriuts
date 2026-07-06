@@ -770,8 +770,7 @@ export default function UnifiedAdminDashboard() {
                   { label: 'Add Product', icon: '➕' },
                   { label: 'Categories', icon: '🗂️' },
                   { label: 'Brands', icon: '🏷️' },
-                  { label: 'Attributes', icon: '🎨' },
-                  { label: 'Inventory', icon: '📉' }
+                  { label: 'Attributes', icon: '🎨' }
                 ].map(sub => (
                   <button
                     key={sub.label}
@@ -1179,6 +1178,17 @@ export default function UnifiedAdminDashboard() {
                       </div>
                     </div>
 
+                    <div style={{ display: 'flex', gap: '2rem', alignItems: 'center', padding: '0.5rem 0' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={productForm.freeDelivery} onChange={e => setProductForm({ ...productForm, freeDelivery: e.target.checked })} />
+                        <strong>Free Delivery Option</strong>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={productForm.inStock} onChange={e => setProductForm({ ...productForm, inStock: e.target.checked })} />
+                        <strong>Listed in Stock</strong>
+                      </label>
+                    </div>
+
                     <div className="form-group">
                       <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span>Package Variants</span>
@@ -1296,20 +1306,7 @@ export default function UnifiedAdminDashboard() {
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={productForm.freeDelivery} onChange={e => setProductForm({ ...productForm, freeDelivery: e.target.checked })} />
-                        <strong>Free Delivery Option</strong>
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={productForm.inStock} onChange={e => setProductForm({ ...productForm, inStock: e.target.checked })} />
-                        <strong>Listed in Stock</strong>
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <strong>Stock Qty:</strong>
-                        <input type="number" className="form-input" style={{ width: '80px', padding: '0.2rem 0.5rem' }} value={productForm.stockQuantity} onChange={e => setProductForm({ ...productForm, stockQuantity: e.target.value })} />
-                      </label>
-                    </div>
+
 
                     <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
                       <button type="submit" className="btn btn-primary" style={{ padding: '0.75rem 2rem' }}>
@@ -1464,93 +1461,6 @@ export default function UnifiedAdminDashboard() {
                         </div>
                       ))}
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* =============================================================== */}
-              {/* 7. PRODUCTS -> INVENTORY TAB */}
-              {/* =============================================================== */}
-              {activeMenu === 'Products' && activeSubMenu === 'Inventory' && (
-                <div>
-                  <h3>📉 Stock Quantity & Status Audit</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>Directly check and edit live stock availability status indicators.</p>
-
-                  <div className="admin-table-container">
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th>Product Title</th>
-                          <th>Current Status</th>
-                          <th>Quantity</th>
-                          <th>Free Delivery</th>
-                          <th>Stock Toggle Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {products.map(prod => (
-                          <tr key={prod._id}>
-                            <td>
-                              <strong>{prod.title}</strong>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Category: {prod.category}</div>
-                            </td>
-                            <td>
-                              <span className={`ticket-badge ${prod.inStock ? 'resolved' : 'open'}`} style={{ backgroundColor: prod.inStock ? undefined : '#f8d7da', color: prod.inStock ? undefined : '#721c24' }}>
-                                {prod.inStock ? 'IN STOCK' : 'OUT OF STOCK'}
-                              </span>
-                            </td>
-                            <td>
-                              <input 
-                                type="number" 
-                                className="form-input" 
-                                style={{ width: '70px', padding: '0.2rem 0.5rem', fontSize: '0.85rem' }}
-                                defaultValue={prod.stockQuantity || 0}
-                                onBlur={async (e) => {
-                                  const newQty = Number(e.target.value);
-                                  if (newQty === prod.stockQuantity) return;
-                                  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-                                  const res = await fetch(`${apiUrl}/api/products/${prod._id}`, {
-                                    method: 'PUT',
-                                    headers: {
-                                      'Content-Type': 'application/json',
-                                      'Authorization': `Bearer ${token}`
-                                    },
-                                    body: JSON.stringify({ stockQuantity: newQty, inStock: newQty > 0 })
-                                  });
-                                  if (res.ok) {
-                                    showModalAlert('Stock quantity updated!', 'Success', 'success');
-                                    loadAllAdminData();
-                                  }
-                                }}
-                              />
-                            </td>
-                            <td>{prod.freeDelivery ? '✅ Yes' : '❌ No'}</td>
-                            <td>
-                              <button 
-                                onClick={async () => {
-                                  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-                                  const res = await fetch(`${apiUrl}/api/products/${prod._id}`, {
-                                    method: 'PUT',
-                                    headers: {
-                                      'Content-Type': 'application/json',
-                                      'Authorization': `Bearer ${token}`
-                                    },
-                                    body: JSON.stringify({ inStock: !prod.inStock })
-                                  });
-                                  if (res.ok) {
-                                    showModalAlert('Stock status toggled!', 'Success', 'success');
-                                    loadAllAdminData();
-                                  }
-                                }}
-                                className="btn btn-outline" style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
-                              >
-                                Toggle Stock
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   </div>
                 </div>
               )}

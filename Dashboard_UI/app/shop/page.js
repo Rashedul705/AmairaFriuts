@@ -40,9 +40,9 @@ export default function Shop() {
     fetchProducts();
   }, []);
 
-  // Filter products when products, activeCategory, or searchQuery updates
+  // Filter and sort products when products, activeCategory, or searchQuery updates
   useEffect(() => {
-    let filtered = products;
+    let filtered = [...products];
 
     if (activeCategory !== "All Products") {
       filtered = filtered.filter(p => p.category.toLowerCase() === activeCategory.toLowerCase());
@@ -56,6 +56,19 @@ export default function Shop() {
         (p.category && p.category.toLowerCase().includes(query))
       );
     }
+
+    filtered.sort((a, b) => {
+      const stockA = !!a.inStock;
+      const stockB = !!b.inStock;
+
+      if (stockA !== stockB) {
+        return stockA ? -1 : 1;
+      }
+
+      const tA = new Date(a.created_at || a.createdAt || 0).getTime() || 0;
+      const tB = new Date(b.created_at || b.createdAt || 0).getTime() || 0;
+      return tB - tA;
+    });
 
     setFilteredProducts(filtered);
   }, [products, activeCategory, searchQuery]);

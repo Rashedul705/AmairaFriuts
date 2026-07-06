@@ -41,7 +41,7 @@ router.get('/', async (req, res) => {
       // Direct comparison or regex comparison for flexibility
       query.category = { $regex: new RegExp(`^${category}$`, 'i') };
     }
-    const products = await Product.find(query).sort({ createdAt: -1 });
+    const products = await Product.find(query).sort({ created_at: -1 });
     
     cache.data[cacheKey] = products;
     cache.timestamp[cacheKey] = Date.now();

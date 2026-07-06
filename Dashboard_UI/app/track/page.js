@@ -92,8 +92,9 @@ export default function TrackOrder() {
         {searched && !loading && orders.length > 0 && (
           <div className="animate-slide-up" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             {orders.map((order) => {
-              const currentStep = getStatusStepIndex(order.orderStatus);
-              const isCancelled = order.orderStatus === 'Cancelled';
+              const statusNormalized = order.order_status ? (order.order_status.charAt(0).toUpperCase() + order.order_status.slice(1)) : 'Pending';
+              const currentStep = getStatusStepIndex(statusNormalized);
+              const isCancelled = order.order_status === 'cancelled';
 
               return (
                 <div key={order._id} className="card" style={{ padding: '2rem', borderLeft: '5px solid var(--primary)' }}>
@@ -102,11 +103,11 @@ export default function TrackOrder() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
                     <div>
                       <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Order ID</span>
-                      <h3 style={{ margin: 0 }}>{order.orderID}</h3>
+                      <h3 style={{ margin: 0 }}>{order.order_number || order._id}</h3>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Date Placed</span>
-                      <div style={{ fontWeight: '600' }}>{new Date(order.createdAt).toLocaleDateString('en-GB')}</div>
+                      <div style={{ fontWeight: '600' }}>{new Date(order.created_at || order.createdAt).toLocaleDateString('en-GB')}</div>
                     </div>
                   </div>
 
@@ -202,30 +203,29 @@ export default function TrackOrder() {
                         {order.items?.map((item, idx) => (
                           <div key={idx} style={{ marginBottom: '0.5rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <span>{item.productTitle} <span style={{ color: 'var(--text-muted)' }}>({item.variant})</span></span>
-                              <strong>{item.quantity} Pcs</strong>
+                              <span>{item.product_name} {item.variant_name && <span style={{ color: 'var(--text-muted)' }}>({item.variant_name})</span>}</span>
+                              <strong>{item.quantity_kg}</strong>
                             </div>
                           </div>
                         ))}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
                         <span>Shipping Fee:</span>
-                        <strong>৳ {order.shippingFee}</strong>
+                        <strong>৳ {order.delivery_charge || 0}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.75rem 0', color: 'var(--primary)', fontSize: '1.1rem' }}>
                         <span>Total Paid:</span>
-                        <strong>৳ {order.totalAmount}</strong>
+                        <strong>৳ {order.total || 0}</strong>
                       </div>
                     </div>
 
                     {/* Customer */}
                     <div>
                       <h4 style={{ marginBottom: '0.75rem' }}>Delivery Address</h4>
-                      <p style={{ marginBottom: '0.5rem' }}><strong>Customer Name:</strong> {order.customerName}</p>
-                      <p style={{ marginBottom: '0.5rem' }}><strong>Phone Number:</strong> {order.phone}</p>
-                      <p style={{ marginBottom: '0.5rem' }}><strong>District:</strong> {order.district}</p>
+                      <p style={{ marginBottom: '0.5rem' }}><strong>Customer Name:</strong> {order.customer_snapshot?.name || 'N/A'}</p>
+                      <p style={{ marginBottom: '0.5rem' }}><strong>Phone Number:</strong> {order.customer_snapshot?.phone || 'N/A'}</p>
                       <p style={{ color: 'var(--text-muted)' }}>
-                        <strong>Full Address:</strong> {order.shippingAddress}
+                        <strong>Full Address:</strong> {order.customer_snapshot?.address || 'N/A'}
                       </p>
                     </div>
 

@@ -12,14 +12,29 @@ const CATEGORIES = [
 ];
 
 export default function HomeProductSection({ initialProducts }) {
-  const [products, setProducts] = useState(initialProducts || []);
-  const [filteredProducts, setFilteredProducts] = useState(initialProducts || []);
+  const sortProducts = (prods) => {
+    return [...prods].sort((a, b) => {
+      const stockA = !!a.inStock;
+      const stockB = !!b.inStock;
+
+      if (stockA !== stockB) {
+        return stockA ? -1 : 1;
+      }
+
+      const tA = new Date(a.created_at || a.createdAt || 0).getTime() || 0;
+      const tB = new Date(b.created_at || b.createdAt || 0).getTime() || 0;
+      return tB - tA;
+    });
+  };
+
+  const [products, setProducts] = useState(sortProducts(initialProducts || []));
+  const [filteredProducts, setFilteredProducts] = useState(sortProducts(initialProducts || []));
   const [activeCategory, setActiveCategory] = useState("All Products");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Filter products when products, activeCategory, or searchQuery updates
   useEffect(() => {
-    let filtered = products;
+    let filtered = [...products];
 
     if (activeCategory !== "All Products") {
       filtered = filtered.filter(p => p.category.toLowerCase() === activeCategory.toLowerCase());
@@ -34,7 +49,7 @@ export default function HomeProductSection({ initialProducts }) {
       );
     }
 
-    setFilteredProducts(filtered);
+    setFilteredProducts(sortProducts(filtered));
   }, [products, activeCategory, searchQuery]);
 
   const handleCategoryClick = (category) => {

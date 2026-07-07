@@ -34,11 +34,20 @@ export default function CheckoutPage() {
   const [shippingFee, setShippingFee] = useState(80);
   const hasTrackedCheckout = useRef(false);
 
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code, discountAmount }
+  const [couponError, setCouponError] = useState('');
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+
   useEffect(() => {
     // Check local storage for previously entered info
     const savedData = localStorage.getItem('checkoutData');
     if (savedData) {
-      setFormData(JSON.parse(savedData));
+      const parsed = JSON.parse(savedData);
+      setFormData(parsed);
+      if (parsed.appliedCoupon) {
+        setAppliedCoupon(parsed.appliedCoupon);
+      }
     }
   }, []);
 
@@ -65,7 +74,7 @@ export default function CheckoutPage() {
         event: 'begin_checkout',
         ecommerce: {
           currency: 'BDT',
-          value: cartTotal,
+          value: cartTotal - (appliedCoupon?.discountAmount || 0),
           items: cartItems.map(item => ({
             item_id: item._id?._id || item._id || item.slug,
             item_name: item.title,
@@ -76,7 +85,38 @@ export default function CheckoutPage() {
         }
       });
     }
-  }, [cartItems, cartTotal]);
+  }, [cartItems, cartTotal, appliedCoupon]);
+
+  const handleApplyCoupon = async () => {
+    if (!couponCodeInput.trim()) return;
+    setIsApplyingCoupon(true);
+    setCouponError('');
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const res = await fetch(`${apiUrl}/api/coupons/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: couponCodeInput, cartTotal })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCouponError(data.message || 'Invalid coupon');
+        setAppliedCoupon(null);
+      } else {
+        setAppliedCoupon({ code: data.code, discountAmount: data.discountAmount });
+        setCouponCodeInput('');
+      }
+    } catch (err) {
+      setCouponError('Error applying coupon. Please try again.');
+    } finally {
+      setIsApplyingCoupon(false);
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError('');
+  };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -136,7 +176,7 @@ export default function CheckoutPage() {
     }
 
     // Save to localStorage and move to payment step
-    localStorage.setItem('checkoutData', JSON.stringify(formData));
+    localStorage.setItem('checkoutData', JSON.stringify({ ...formData, appliedCoupon }));
     setIsSubmitting(false);
     router.push('/payment');
   };
@@ -234,6 +274,21 @@ export default function CheckoutPage() {
                 <span>Subtotal</span>
                 <span style={{ fontWeight: '600' }}>৳ {cartTotal}</span>
               </div>
+              
+              {appliedCoupon && (
+                <div className="summary-row" style={{ color: 'var(--accent)' }}>
+                  <span>
+                    Discount ({appliedCoupon.code})
+                    <button 
+                      onClick={removeCoupon}
+                      style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', marginLeft: '0.5rem', fontSize: '0.8rem' }}
+                      title="Remove coupon"
+                    >✕</button>
+                  </span>
+                  <span style={{ fontWeight: '600' }}>- ৳ {appliedCoupon.discountAmount}</span>
+                </div>
+              )}
+
               <div className="summary-row">
                 <span>Delivery Fee</span>
                 <span style={{ color: 'var(--primary)', fontWeight: '600' }}>
@@ -242,7 +297,31 @@ export default function CheckoutPage() {
               </div>
               <div className="summary-total">
                 <span>Total</span>
-                <span>৳ {cartTotal + shippingFee}</span>
+                <span>৳ {cartTotal - (appliedCoupon?.discountAmount || 0) + shippingFee}</span>
+              </div>
+
+              {/* Coupon Input Area */}
+              <div style={{ marginTop: '1.5rem', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', backgroundColor: 'var(--bg-main)' }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 'bold' }}>Have a coupon code?</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input 
+                    type="text" 
+                    value={couponCodeInput}
+                    onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code"
+                    style={{ flex: 1, padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)', textTransform: 'uppercase' }}
+                  />
+                  <button 
+                    type="button" 
+                    onClick={handleApplyCoupon}
+                    disabled={isApplyingCoupon || !couponCodeInput.trim()}
+                    className="btn btn-outline"
+                    style={{ padding: '0.5rem 1rem' }}
+                  >
+                    Apply
+                  </button>
+                </div>
+                {couponError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '0.5rem', marginBottom: 0 }}>{couponError}</p>}
               </div>
               
               <button 

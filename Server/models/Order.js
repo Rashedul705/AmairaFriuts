@@ -21,6 +21,8 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true },
   delivery_charge: { type: Number, required: true },
   total: { type: Number, required: true },
+  coupon_code: { type: String },
+  discount_amount: { type: Number, default: 0 },
   payment_method: { 
     type: String, 
     enum: ['cash_on_delivery', 'bkash', 'nagad'], 

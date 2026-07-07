@@ -41,6 +41,7 @@ app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/upload', require('./routes/uploadRoute'));
 app.use('/api/user', require('./routes/userRoutes'));
 app.use('/api/contact', require('./routes/contactRoutes'));
+app.use('/api/coupons', require('./routes/couponRoutes'));
 
 // Global error handler middleware
 app.use((err, req, res, next) => {

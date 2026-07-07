@@ -5,6 +5,7 @@ const Product = require('../models/Product');
 const AbandonedCart = require('../models/AbandonedCart');
 const SuccessfulCustomer = require('../models/SuccessfulCustomer');
 const AbandonedCustomer = require('../models/AbandonedCustomer');
+const Coupon = require('../models/Coupon');
 const { protect } = require('../middleware/auth');
 
 // Helper to generate unique human-readable tracking ID
@@ -42,7 +43,8 @@ router.post('/', async (req, res) => {
       items, 
       paymentMethod,
       customerUID,
-      abandonedCartId
+      abandonedCartId,
+      couponCode
     } = req.body;
 
     if (!customerName || !phone || !district || !shippingAddress || !items || !Array.isArray(items) || items.length === 0) {
@@ -93,7 +95,35 @@ router.post('/', async (req, res) => {
       shippingFee = isDhaka ? 80 : 150;
     }
 
-    const totalAmount = itemsTotal + shippingFee;
+    let discountAmount = 0;
+    let appliedCoupon = null;
+    
+    if (couponCode) {
+      const coupon = await Coupon.findOne({ code: couponCode.trim().toUpperCase() });
+      if (coupon && coupon.active) {
+        let isValid = true;
+        if (coupon.expiry_date && new Date(coupon.expiry_date) < new Date()) isValid = false;
+        if (coupon.usage_limit && coupon.usage_count >= coupon.usage_limit) isValid = false;
+        if (coupon.min_purchase && itemsTotal < coupon.min_purchase) isValid = false;
+        
+        if (isValid) {
+          appliedCoupon = coupon;
+          if (coupon.type === 'Percentage') {
+            discountAmount = Math.round(itemsTotal * (coupon.amount / 100));
+            if (coupon.max_discount && discountAmount > coupon.max_discount) {
+              discountAmount = coupon.max_discount;
+            }
+          } else {
+            discountAmount = coupon.amount;
+          }
+          if (discountAmount > itemsTotal) {
+            discountAmount = itemsTotal;
+          }
+        }
+      }
+    }
+
+    const totalAmount = itemsTotal - discountAmount + shippingFee;
 
     const orderID = await generateTrackingID();
 
@@ -113,6 +143,8 @@ router.post('/', async (req, res) => {
       items: orderItems,
       subtotal: itemsTotal,
       delivery_charge: shippingFee,
+      discount_amount: discountAmount,
+      coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
       total: totalAmount,
       payment_method: mappedPaymentMethod,
       payment_status: 'pending',
@@ -120,6 +152,10 @@ router.post('/', async (req, res) => {
     });
 
     const savedOrder = await order.save();
+    
+    if (appliedCoupon) {
+      await Coupon.findByIdAndUpdate(appliedCoupon._id, { $inc: { usage_count: 1 } });
+    }
     
     if (abandonedCartId) {
       await AbandonedCart.findByIdAndUpdate(abandonedCartId, { status: 'Recovered' });

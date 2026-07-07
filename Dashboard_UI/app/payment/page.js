@@ -69,7 +69,8 @@ export default function PaymentPage() {
           ...formData,
           paymentMethod,
           items: orderItems,
-          abandonedCartId: localStorage.getItem('abandonedCartId') || undefined
+          abandonedCartId: localStorage.getItem('abandonedCartId') || undefined,
+          couponCode: formData.appliedCoupon ? formData.appliedCoupon.code : undefined
         }),
       });
 
@@ -232,6 +233,14 @@ export default function PaymentPage() {
                 <span>Subtotal</span>
                 <span style={{ fontWeight: '600' }}>৳ {cartTotal}</span>
               </div>
+              
+              {formData.appliedCoupon && (
+                <div className="summary-row" style={{ color: 'var(--accent)' }}>
+                  <span>Discount ({formData.appliedCoupon.code})</span>
+                  <span style={{ fontWeight: '600' }}>- ৳ {formData.appliedCoupon.discountAmount}</span>
+                </div>
+              )}
+
               <div className="summary-row">
                 <span>Delivery Fee</span>
                 <span style={{ color: 'var(--primary)', fontWeight: '600' }}>
@@ -240,7 +249,7 @@ export default function PaymentPage() {
               </div>
               <div className="summary-total" style={{ borderTop: '2px solid var(--border-color)', paddingTop: '1rem', marginTop: '1rem' }}>
                 <span>Total to Pay</span>
-                <span style={{ fontSize: '1.5rem' }}>৳ {cartTotal + shippingFee}</span>
+                <span style={{ fontSize: '1.5rem' }}>৳ {cartTotal - (formData.appliedCoupon?.discountAmount || 0) + shippingFee}</span>
               </div>
               
               <button 

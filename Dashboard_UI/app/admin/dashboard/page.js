@@ -102,10 +102,7 @@ export default function UnifiedAdminDashboard() {
     { id: '2', name: 'Jar Size', values: ['400g', '1 Kg'] }
   ]);
 
-  const [coupons, setCoupons] = useState([
-    { code: 'WELCOME50', type: 'Flat', amount: 50, minPurchase: 500, freeShipping: false },
-    { code: 'FREESHIP', type: 'Free Shipping', amount: 0, minPurchase: 1000, freeShipping: true }
-  ]);
+  const [coupons, setCoupons] = useState([]);
 
   const [flashSales, setFlashSales] = useState([
     { title: 'Summer Mango Festival', discount: 15, active: true, start: '2026-06-16', end: '2026-06-30' }
@@ -187,7 +184,12 @@ export default function UnifiedAdminDashboard() {
   const [newCat, setNewCat] = useState({ name: '', parent: 'None', slug: '', seo: '' });
   const [newBrand, setNewBrand] = useState({ name: '', logo: '', banner: '' });
   const [newAttr, setNewAttr] = useState({ name: '', values: '' });
-  const [newCoupon, setNewCoupon] = useState({ code: '', type: 'Flat', amount: '', minPurchase: '', freeShipping: false });
+  
+  const [isEditingCoupon, setIsEditingCoupon] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState(null);
+  const [couponForm, setCouponForm] = useState({
+    code: '', type: 'Percentage', amount: '', min_purchase: '', max_discount: '', expiry_date: '', usage_limit: '', active: true
+  });
   const [newBlog, setNewBlog] = useState({ title: '', category: '', content: '', author: '' });
 
   // Security Staff & Roles list
@@ -282,6 +284,14 @@ export default function UnifiedAdminDashboard() {
       if (contactRes.ok) {
         setContactMessages(await contactRes.json());
       }
+
+      // 5. Fetch Coupons
+      const couponRes = await fetch(`${apiUrl}/api/coupons`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (couponRes.ok) {
+        setCoupons(await couponRes.json());
+      }
     } catch (error) {
       console.error('Failed to load control center data:', error);
     } finally {
@@ -293,6 +303,108 @@ export default function UnifiedAdminDashboard() {
     localStorage.removeItem('adminToken');
     localStorage.removeItem('adminUsername');
     window.location.href = '/';
+  };
+
+  // Coupon CRUD
+  const handleCouponSubmit = async (e) => {
+    e.preventDefault();
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    
+    const payload = {
+      code: couponForm.code,
+      type: couponForm.type,
+      amount: parseFloat(couponForm.amount),
+      min_purchase: couponForm.min_purchase ? parseFloat(couponForm.min_purchase) : 0,
+      max_discount: couponForm.max_discount ? parseFloat(couponForm.max_discount) : null,
+      expiry_date: couponForm.expiry_date ? new Date(couponForm.expiry_date).toISOString() : null,
+      usage_limit: couponForm.usage_limit ? parseInt(couponForm.usage_limit) : null,
+      active: couponForm.active
+    };
+
+    try {
+      const method = isEditingCoupon ? 'PUT' : 'POST';
+      const url = isEditingCoupon ? `${apiUrl}/api/coupons/${editingCouponId}` : `${apiUrl}/api/coupons`;
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        showModalAlert(isEditingCoupon ? 'Coupon updated!' : 'Coupon created!', 'Success', 'success');
+        resetCouponForm();
+        loadAllAdminData();
+      } else {
+        const errorData = await res.json();
+        showModalAlert(errorData.message || 'Operation failed', 'Error', 'danger');
+      }
+    } catch (err) {
+      showModalAlert('Error saving coupon', 'Error', 'danger');
+    }
+  };
+
+  const deleteCoupon = (id) => {
+    showModalConfirm('Are you sure you want to delete this coupon?', async () => {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      try {
+        const res = await fetch(`${apiUrl}/api/coupons/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          showModalAlert('Coupon deleted', 'Success', 'success');
+          loadAllAdminData();
+        }
+      } catch (error) {
+        showModalAlert('Error connecting to server', 'Error', 'danger');
+      }
+    }, 'Delete Confirmation', 'danger');
+  };
+
+  const startEditCoupon = (coupon) => {
+    setIsEditingCoupon(true);
+    setEditingCouponId(coupon._id);
+    setCouponForm({
+      code: coupon.code,
+      type: coupon.type,
+      amount: coupon.amount.toString(),
+      min_purchase: coupon.min_purchase ? coupon.min_purchase.toString() : '',
+      max_discount: coupon.max_discount ? coupon.max_discount.toString() : '',
+      expiry_date: coupon.expiry_date ? new Date(coupon.expiry_date).toISOString().substring(0, 10) : '',
+      usage_limit: coupon.usage_limit ? coupon.usage_limit.toString() : '',
+      active: coupon.active
+    });
+  };
+
+  const resetCouponForm = () => {
+    setIsEditingCoupon(false);
+    setEditingCouponId(null);
+    setCouponForm({
+      code: '', type: 'Percentage', amount: '', min_purchase: '', max_discount: '', expiry_date: '', usage_limit: '', active: true
+    });
+  };
+
+  const toggleCouponStatus = async (coupon) => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    try {
+      const res = await fetch(`${apiUrl}/api/coupons/${coupon._id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ active: !coupon.active })
+      });
+      if (res.ok) {
+        loadAllAdminData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   // Product CRUD
@@ -1787,41 +1899,57 @@ export default function UnifiedAdminDashboard() {
               {activeMenu === 'Coupons' && (
                 <div className="admin-grid-split">
                   <div>
-                    <h3>🎟️ Create Promo Coupon</h3>
-                    <form onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!newCoupon.code || !newCoupon.amount) return;
-                      setCoupons([...coupons, {
-                        code: newCoupon.code.toUpperCase(),
-                        type: newCoupon.type,
-                        amount: parseFloat(newCoupon.amount),
-                        minPurchase: parseFloat(newCoupon.minPurchase || 0),
-                        freeShipping: newCoupon.freeShipping
-                      }]);
-                      setNewCoupon({ code: '', type: 'Flat', amount: '', minPurchase: '', freeShipping: false });
-                      showModalAlert('Coupon successfully issued!', 'Success', 'success');
-                    }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.25rem' }}>
+                    <h3>{isEditingCoupon ? '📝 Edit Coupon' : '🎟️ Create Promo Coupon'}</h3>
+                    <form onSubmit={handleCouponSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.25rem' }}>
                       <div className="form-group">
-                        <label className="form-label">Coupon Code</label>
-                        <input type="text" className="form-input" required value={newCoupon.code} onChange={e => setNewCoupon({ ...newCoupon, code: e.target.value })} placeholder="e.g. MANGO10" />
+                        <label className="form-label">Coupon Code *</label>
+                        <input type="text" className="form-input" required value={couponForm.code} onChange={e => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })} placeholder="e.g. MANGO10" />
+                      </div>
+                      <div className="admin-grid-2">
+                        <div className="form-group">
+                          <label className="form-label">Discount Type *</label>
+                          <select className="form-input" value={couponForm.type} onChange={e => setCouponForm({ ...couponForm, type: e.target.value })}>
+                            <option value="Fixed">Flat Taka Off</option>
+                            <option value="Percentage">Percentage Off</option>
+                          </select>
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Discount Value *</label>
+                          <input type="number" className="form-input" required value={couponForm.amount} onChange={e => setCouponForm({ ...couponForm, amount: e.target.value })} placeholder="e.g. 100" />
+                        </div>
+                      </div>
+                      <div className="admin-grid-2">
+                        <div className="form-group">
+                          <label className="form-label">Min Purchase (৳)</label>
+                          <input type="number" className="form-input" value={couponForm.min_purchase} onChange={e => setCouponForm({ ...couponForm, min_purchase: e.target.value })} placeholder="e.g. 500" />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Max Discount (৳)</label>
+                          <input type="number" className="form-input" value={couponForm.max_discount} onChange={e => setCouponForm({ ...couponForm, max_discount: e.target.value })} placeholder="For percentage only" />
+                        </div>
+                      </div>
+                      <div className="admin-grid-2">
+                        <div className="form-group">
+                          <label className="form-label">Expiry Date</label>
+                          <input type="date" className="form-input" value={couponForm.expiry_date} onChange={e => setCouponForm({ ...couponForm, expiry_date: e.target.value })} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Usage Limit</label>
+                          <input type="number" className="form-input" value={couponForm.usage_limit} onChange={e => setCouponForm({ ...couponForm, usage_limit: e.target.value })} placeholder="Max total redemptions" />
+                        </div>
                       </div>
                       <div className="form-group">
-                        <label className="form-label">Discount Type</label>
-                        <select className="form-input" value={newCoupon.type} onChange={e => setNewCoupon({ ...newCoupon, type: e.target.value })}>
-                          <option value="Flat">Flat Taka Off</option>
-                          <option value="Percentage">Percentage Off</option>
-                          <option value="Free Shipping">Free Shipping</option>
-                        </select>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={couponForm.active} onChange={e => setCouponForm({ ...couponForm, active: e.target.checked })} />
+                          <strong>Coupon is Active</strong>
+                        </label>
                       </div>
-                      <div className="form-group">
-                        <label className="form-label">Discount Value (Amount / %)</label>
-                        <input type="number" className="form-input" value={newCoupon.amount} onChange={e => setNewCoupon({ ...newCoupon, amount: e.target.value })} placeholder="e.g. 100" />
+                      <div style={{ display: 'flex', gap: '1rem' }}>
+                        <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>{isEditingCoupon ? 'Save Changes' : 'Publish Coupon'}</button>
+                        {isEditingCoupon && (
+                          <button type="button" className="btn btn-outline" onClick={resetCouponForm}>Cancel</button>
+                        )}
                       </div>
-                      <div className="form-group">
-                        <label className="form-label">Min Purchase Required (৳)</label>
-                        <input type="number" className="form-input" value={newCoupon.minPurchase} onChange={e => setNewCoupon({ ...newCoupon, minPurchase: e.target.value })} placeholder="e.g. 1000" />
-                      </div>
-                      <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>Save Promo Coupon</button>
                     </form>
                   </div>
 
@@ -1829,14 +1957,26 @@ export default function UnifiedAdminDashboard() {
                     <h3>Active Store Coupons</h3>
                     <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                       {coupons.map(cop => (
-                        <div key={cop.code} style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div key={cop._id} style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: cop.active ? '#fff' : '#f9f9f9', opacity: cop.active ? 1 : 0.6 }}>
                           <div>
                             <span className="coupon-code" style={{ fontSize: '1.1rem' }}>{cop.code}</span>
-                            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginLeft: '1rem' }}>
-                              Type: {cop.type} · Min Spend: ৳{cop.minPurchase}
-                            </span>
+                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                              {cop.type === 'Percentage' ? `${cop.amount}% Off` : `৳${cop.amount} Off`}
+                              {cop.min_purchase > 0 && ` | Min ৳${cop.min_purchase}`}
+                              <br/>
+                              Usage: {cop.usage_count} {cop.usage_limit ? `/ ${cop.usage_limit}` : ''}
+                              {cop.expiry_date && ` | Exp: ${new Date(cop.expiry_date).toLocaleDateString()}`}
+                            </div>
                           </div>
-                          <strong>{cop.type === 'Free Shipping' ? '🚚 Free' : `৳ / % ${cop.amount}`}</strong>
+                          <div style={{ display: 'flex', gap: '0.5rem', flexDirection: 'column' }}>
+                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                              <button onClick={() => toggleCouponStatus(cop)} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>
+                                {cop.active ? 'Deactivate' : 'Activate'}
+                              </button>
+                              <button onClick={() => startEditCoupon(cop)} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>Edit</button>
+                              <button onClick={() => deleteCoupon(cop._id)} className="btn btn-accent" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', backgroundColor: '#e62c2c' }}>Delete</button>
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>

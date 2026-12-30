@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import ProductCard from '@/components/ProductCard';
+import { categoriesWithProducts } from '@/lib/store';
 
 const FALLBACK_CATEGORIES = [
   { name: 'Combo Package', name_bn: 'কম্বো প্যাকেজ', emoji: '🧺' },
@@ -41,8 +42,8 @@ export default function HomeProductSection({ initialProducts, initialCategories 
 
   const categoryTabs = useMemo(() => {
     const source = categories.length > 0 ? categories : FALLBACK_CATEGORIES;
-    return [{ name: 'All Products', name_bn: 'সকল পণ্য', emoji: '🍇' }, ...source];
-  }, [categories]);
+    return [{ name: 'All Products', name_bn: 'সকল পণ্য', emoji: '🍇' }, ...categoriesWithProducts(source, products)];
+  }, [categories, products]);
 
   useEffect(() => {
     let filtered = [...products];
@@ -159,7 +160,7 @@ export default function HomeProductSection({ initialProducts, initialCategories 
               </button>
             </div>
           ) : (
-            <div className="grid grid-4">
+            <div className="products-grid">
               {filteredProducts.map((product) => (
                 <ProductCard key={product._id} product={product} />
               ))}

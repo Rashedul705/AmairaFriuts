@@ -241,98 +241,57 @@ export default function UnifiedAdminDashboard() {
   const loadAllAdminData = async () => {
     setLoading(true);
     const apiUrl = '';
-    
+
     try {
-      // 1. Fetch Products
-      const prodRes = await fetch(`${apiUrl}/api/products`, { cache: 'no-store' });
-      if (prodRes.ok) {
-        setProducts(await prodRes.json());
-      }
+      const [
+        prodRes,
+        ordRes,
+        custRes,
+        abandonRes,
+        tickRes,
+        contactRes,
+        couponRes,
+        settingsRes,
+        catRes,
+        unseenRes,
+        reportsRes
+      ] = await Promise.all([
+        fetch(`${apiUrl}/api/products`, { cache: 'no-store' }),
+        fetch(`${apiUrl}/api/orders`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/orders/admin/successful-customers`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/orders/admin/abandoned-carts`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/admin/tickets`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/contact`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/coupons`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/settings/admin`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/categories/admin`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/orders/admin/unseen-count`, { credentials: 'include' }),
+        fetch(`${apiUrl}/api/orders/admin/reports`, { credentials: 'include' })
+      ]);
 
-      // 2. Fetch Orders
-      const ordRes = await fetch(`${apiUrl}/api/orders`, {
-        credentials: 'include'
-      });
-      if (ordRes.status === 401) {
+      if (ordRes.status === 401 || custRes.status === 401 || tickRes.status === 401) {
         handleLogout();
         return;
       }
-      if (ordRes.ok) {
-        setOrders(await ordRes.json());
-      }
 
-      // 3. Fetch Successful Customers
-      const custRes = await fetch(`${apiUrl}/api/orders/admin/successful-customers`, {
-        credentials: 'include'
-      });
-      if (custRes.status === 401) {
-        handleLogout();
-        return;
-      }
-      if (custRes.ok) {
-        setCustomers(await custRes.json());
-      }
-
-      // 3.5 Fetch Abandoned Carts
-      const abandonRes = await fetch(`${apiUrl}/api/orders/admin/abandoned-carts`, {
-        credentials: 'include'
-      });
-      if (abandonRes.ok) {
-        setAbandonedCarts(await abandonRes.json());
-      }
-
-      // 4. Fetch Support Tickets
-      const tickRes = await fetch(`${apiUrl}/api/admin/tickets`, {
-        credentials: 'include'
-      });
-      if (tickRes.status === 401) {
-        handleLogout();
-        return;
-      }
-      if (tickRes.ok) {
-        setTickets(await tickRes.json());
-      }
-      
-      const contactRes = await fetch(`${apiUrl}/api/contact`, {
-        credentials: 'include'
-      });
-      if (contactRes.ok) {
-        setContactMessages(await contactRes.json());
-      }
-
-      // 5. Fetch Coupons
-      const couponRes = await fetch(`${apiUrl}/api/coupons`, {
-        credentials: 'include'
-      });
-      if (couponRes.ok) {
-        setCoupons(await couponRes.json());
-      }
-
-      // 6. Fetch Persistent Store Settings
-      const settingsRes = await fetch(`${apiUrl}/api/settings/admin`, {
-        credentials: 'include'
-      });
+      if (prodRes.ok) setProducts(await prodRes.json());
+      if (ordRes.ok) setOrders(await ordRes.json());
+      if (custRes.ok) setCustomers(await custRes.json());
+      if (abandonRes.ok) setAbandonedCarts(await abandonRes.json());
+      if (tickRes.ok) setTickets(await tickRes.json());
+      if (contactRes.ok) setContactMessages(await contactRes.json());
+      if (couponRes.ok) setCoupons(await couponRes.json());
       if (settingsRes.ok) {
         const sData = await settingsRes.json();
         if (sData.shipping) setShippingConfig(prev => ({ ...prev, ...sData.shipping }));
         if (sData.payment) setPaymentConfig(prev => ({ ...prev, ...sData.payment }));
       }
-
-      const catRes = await fetch(`${apiUrl}/api/categories/admin`, { credentials: 'include' });
-      if (catRes.ok) {
-        setCategories(await catRes.json());
-      }
-
-      const unseenRes = await fetch(`${apiUrl}/api/orders/admin/unseen-count`, { credentials: 'include' });
+      if (catRes.ok) setCategories(await catRes.json());
       if (unseenRes.ok) {
         const unseenData = await unseenRes.json();
         setUnseenOrders(unseenData.count || 0);
       }
-
-      const reportsRes = await fetch(`${apiUrl}/api/orders/admin/reports`, { credentials: 'include' });
-      if (reportsRes.ok) {
-        setReports(await reportsRes.json());
-      }
+      if (reportsRes.ok) setReports(await reportsRes.json());
     } catch (error) {
       console.error('Failed to load control center data:', error);
     } finally {
@@ -1499,7 +1458,7 @@ export default function UnifiedAdminDashboard() {
               )}
 
               {activeMenu === 'Products' && activeSubMenu === 'Categories' && (
-                <div className="admin-grid-split">
+                <div className="admin-categories-layout">
                   <div>
                     <h3>{editingCategoryId ? 'Edit Category' : 'Add Category'}</h3>
                     <form onSubmit={async (e) => {

@@ -21,7 +21,15 @@ const serialize = (category) => ({
 router.get('/', async (req, res) => {
   try {
     const categories = await Category.find({ active: true }).sort({ sort_order: 1, name: 1 });
-    res.json(categories.map(serialize));
+    const counts = await Product.aggregate([
+      { $match: { is_available: { $ne: false }, category: { $nin: [null, ''] } } },
+      { $group: { _id: '$category', count: { $sum: 1 } } }
+    ]);
+    const countMap = new Map(counts.map((row) => [row._id, row.count]));
+    const visible = categories
+      .map((category) => ({ ...serialize(category), productCount: countMap.get(category.name) || 0 }))
+      .filter((category) => category.productCount > 0);
+    res.json(visible);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

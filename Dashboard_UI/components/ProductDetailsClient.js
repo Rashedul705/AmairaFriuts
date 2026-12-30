@@ -86,7 +86,7 @@ export default function ProductDetailsClient({ initialProduct }) {
   const currentImageUrl = images[selectedImageIndex] || images[0];
 
   return (
-    <section className="section-padding">
+    <section className="section-padding page-product">
       <div className="container">
         <div className="detail-grid animate-slide-up">
           <div className="product-gallery" style={{ minWidth: 0, width: '100%' }}>
@@ -187,7 +187,7 @@ export default function ProductDetailsClient({ initialProduct }) {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="product-action-buttons" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {!product.inStock ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     <div style={{ padding: '0.85rem', backgroundColor: '#f8d7da', color: '#721c24', borderRadius: '0.5rem', textAlign: 'center', fontWeight: 'bold' }}>

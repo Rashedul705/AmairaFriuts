@@ -1,4 +1,5 @@
 import HomeProductSection from '@/components/HomeProductSection';
+import MomentsGallery from '@/components/MomentsGallery';
 import Image from 'next/image';
 
 export const dynamic = 'force-dynamic';
@@ -266,27 +267,7 @@ export default async function Home() {
               21+ verified reviews from across the country
             </p>
             
-            <div className="moments-gallery-grid">
-              {[
-                "https://images.unsplash.com/photo-1553279768-865429fa0078",
-                "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2",
-                "https://images.unsplash.com/photo-1569870499742-763d0974da37",
-                "https://images.unsplash.com/photo-1589135233689-d91d9cc7d8ff",
-                "https://images.unsplash.com/photo-1596003906949-67221c37965c",
-                "https://images.unsplash.com/photo-1528825871115-3581a5387919"
-              ].map((src, idx) => (
-                <div key={idx} className="moment-gallery-item" style={{ position: 'relative', aspectRatio: '1/1', overflow: 'hidden' }}>
-                  <Image 
-                    src={`${src}?w=300`} 
-                    alt="Customer unboxing moment" 
-                    fill
-                    sizes="(max-width: 768px) 50vw, 33vw"
-                    style={{ objectFit: 'cover' }}
-                    loading="lazy"
-                  />
-                </div>
-              ))}
-            </div>
+            <MomentsGallery />
           </div>
 
         </div>

@@ -3,6 +3,8 @@ const nextConfig = {
   /* config options here */
   output: 'standalone',
   images: {
+    // Keep the optimizer on in production; skip it in development so local CDN image checks still render.
+    unoptimized: process.env.NODE_ENV !== 'production',
     remotePatterns: [
       {
         protocol: 'https',

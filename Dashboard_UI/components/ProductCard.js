@@ -34,7 +34,7 @@ export default function ProductCard({ product }) {
             src={imageUrl} 
             alt={product.title} 
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            sizes="(max-width: 767px) 50vw, (max-width: 1099px) 33vw, 25vw"
             style={{ objectFit: 'cover' }}
           />
         </Link>

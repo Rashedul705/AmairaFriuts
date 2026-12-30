@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
+import { categoriesWithProducts } from '@/lib/store';
 
 export default function ShopClient({ initialProducts = [], initialCategories = [] }) {
   const [products] = useState(initialProducts);
@@ -23,9 +24,9 @@ export default function ShopClient({ initialProducts = [], initialCategories = [
   }, [categories.length]);
 
   const categoryTabs = useMemo(() => {
-    const names = categories.map((c) => c.name).filter(Boolean);
+    const names = categoriesWithProducts(categories, products).map((c) => c.name).filter(Boolean);
     return ['All Products', ...names];
-  }, [categories]);
+  }, [categories, products]);
 
   useEffect(() => {
     let filtered = [...products];

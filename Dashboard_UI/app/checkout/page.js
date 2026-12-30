@@ -182,7 +182,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="section-padding">
+    <div className="section-padding page-checkout">
       <div className="container">
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '2rem', gap: '1rem', flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0 }}>Secure Checkout</h2>
@@ -312,13 +312,13 @@ export default function CheckoutPage() {
 
               <div style={{ marginTop: '1.5rem', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', backgroundColor: 'var(--bg-main)' }}>
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 'bold' }}>Have a coupon code?</label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div className="coupon-apply-row">
                   <input
                     type="text"
                     value={couponCodeInput}
                     onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
                     placeholder="Enter code"
-                    style={{ flex: 1, padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)', textTransform: 'uppercase' }}
+                    style={{ flex: 1, minWidth: 0, padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)', textTransform: 'uppercase' }}
                   />
                   <button
                     type="button"

@@ -3,6 +3,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import N8nChat from "@/components/N8nChat";
+import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import { CartProvider } from "@/context/CartContext";
 import { GoogleTagManager } from '@next/third-parties/google';
 import GTMDebugPanel from "@/components/GTMDebugPanel";
@@ -105,16 +106,7 @@ export default function RootLayout({ children }) {
           </main>
           <Footer />
           <N8nChat />
-          {/* Floating WhatsApp Support Icon */}
-          <a 
-            href="https://wa.me/8801740414134?text=Hello%20Amaira%20Fruits!%20I'd%20like%20to%20know%20more%20about%20your%20products." 
-            className="floating-whatsapp"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Chat on WhatsApp"
-          >
-            💬
-          </a>
+          <FloatingWhatsApp />
           <GTMDebugPanel />
           <GtmGuards />
         </CartProvider>

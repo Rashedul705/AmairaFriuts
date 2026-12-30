@@ -12,7 +12,9 @@ export default function Footer() {
     fetch('/api/categories')
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (Array.isArray(data)) setCategories(data);
+        if (Array.isArray(data)) {
+          setCategories(data.filter((category) => category.productCount == null || category.productCount > 0));
+        }
       })
       .catch(() => {});
   }, []);

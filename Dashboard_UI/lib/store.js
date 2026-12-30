@@ -114,3 +114,13 @@ export function categoryLabel(category) {
   if (typeof category === 'string') return category;
   return category.name_bn ? `${category.name}` : category.name;
 }
+
+export function categoriesWithProducts(categories, products) {
+  if (!Array.isArray(products) || products.length === 0) return categories || [];
+  const names = new Set(
+    products
+      .filter((product) => product && product.is_available !== false && product.category)
+      .map((product) => String(product.category).trim().toLowerCase())
+  );
+  return (categories || []).filter((category) => names.has(String(category.name || '').trim().toLowerCase()));
+}

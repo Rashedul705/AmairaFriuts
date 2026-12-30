@@ -21,8 +21,8 @@ function OrderSuccessContent() {
 
     const fetchOrder = async () => {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-        const res = await fetch(`${apiUrl}/api/orders/track/${encodeURIComponent(orderID)}`);
+        const apiUrl = '';
+        const res = await fetch(`${apiUrl}/api/orders/track/${encodeURIComponent(orderID)}`, { credentials: 'include' });
         const data = await res.json();
         
         if (res.ok && data.length > 0) {

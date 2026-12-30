@@ -21,8 +21,8 @@ export default function TrackOrder() {
     setOrders([]);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-      const res = await fetch(`${apiUrl}/api/orders/track/${encodeURIComponent(query.trim())}`);
+      const apiUrl = '';
+      const res = await fetch(`${apiUrl}/api/orders/track/${encodeURIComponent(query.trim())}`, { credentials: 'include' });
       const data = await res.json();
 
       if (res.ok) {

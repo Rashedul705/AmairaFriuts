@@ -66,7 +66,17 @@ router.post('/validate', async (req, res) => {
 router.get('/', protect, async (req, res) => {
   try {
     const coupons = await Coupon.find({}).sort({ created_at: -1 });
-    res.json(coupons);
+    const now = new Date();
+    const enriched = coupons.map((c) => {
+      const obj = c.toObject();
+      const isExpired = Boolean(obj.expiry_date && new Date(obj.expiry_date) < now);
+      return {
+        ...obj,
+        isExpired,
+        active: isExpired ? false : obj.active
+      };
+    });
+    res.json(enriched);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -92,9 +92,10 @@ export default function CheckoutPage() {
     setIsApplyingCoupon(true);
     setCouponError('');
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/coupons/validate`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: couponCodeInput, cartTotal })
       });
@@ -119,6 +120,7 @@ export default function CheckoutPage() {
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
 
   if (!cartItems || cartItems.length === 0) {
     return (
@@ -139,11 +141,17 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanedPhone = formData.phone.replace(/[\s-]/g, '');
+    if (!/^01[3-9]\d{8}$/.test(cleanedPhone)) {
+      setPhoneError('Please enter a valid 11-digit Bangladesh mobile number (e.g. 017XXXXXXXX) / সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।');
+      return;
+    }
+    setPhoneError('');
     setIsSubmitting(true);
 
     try {
       // Log abandoned cart to backend
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       
       const itemsToLog = cartItems.map(item => ({
         productId: item._id,
@@ -162,6 +170,7 @@ export default function CheckoutPage() {
 
       const res = await fetch(`${apiUrl}/api/orders/abandoned-carts`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -214,10 +223,16 @@ export default function CheckoutPage() {
                     name="phone"
                     required 
                     value={formData.phone}
-                    onChange={handleInputChange}
-                    style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color)' }}
+                    onChange={(e) => {
+                      handleInputChange(e);
+                      if (phoneError) setPhoneError('');
+                    }}
+                    style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: phoneError ? '1px solid #dc3545' : '1px solid var(--border-color)' }}
                     placeholder="e.g. 01712345678"
                   />
+                  {phoneError && (
+                    <p style={{ color: '#dc3545', fontSize: '0.8rem', marginTop: '0.35rem', marginBottom: 0 }}>{phoneError}</p>
+                  )}
                 </div>
               </div>
 

@@ -14,21 +14,39 @@ const getGooglePublicKeys = async () => {
   return googlePublicKeys;
 };
 
+const parseCookies = (cookieHeader) => {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  cookieHeader.split(';').forEach((part) => {
+    const [key, ...rest] = part.trim().split('=');
+    if (key) {
+      cookies[key] = decodeURIComponent(rest.join('='));
+    }
+  });
+  return cookies;
+};
+
 const protect = async (req, res, next) => {
   let token;
 
-  if (
+  // 1. Prefer HttpOnly cookie for Admin JWT
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies.adminToken) {
+    token = cookies.adminToken;
+  } else if (
     req.headers.authorization &&
     req.headers.authorization.startsWith('Bearer')
   ) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
+    token = req.headers.authorization.split(' ')[1];
+  }
 
+  if (token) {
+    try {
       // 1. Try validating as Admin JWT (signed with local JWT_SECRET)
       try {
-        const decodedAdmin = jwt.verify(token, process.env.JWT_SECRET || 'amaira_secret_key_123');
+        const decodedAdmin = jwt.verify(token, process.env.JWT_SECRET);
         req.adminId = decodedAdmin.id;
-        req.adminEmail = 'admin@amairafruits.com';
+        req.adminEmail = decodedAdmin.username || 'admin@amairafruits.com';
         return next();
       } catch (err) {
         // Not a local admin token, fallback to Firebase validation

@@ -15,7 +15,9 @@ const orderSchema = new mongoose.Schema({
   customer_snapshot: {
     name: { type: String, required: true },
     phone: { type: String, required: true },
-    address: { type: String, required: true }
+    address: { type: String, required: true },
+    district: { type: String },
+    division: { type: String }
   },
   items: [orderItemSchema],
   subtotal: { type: Number, required: true },
@@ -30,8 +32,20 @@ const orderSchema = new mongoose.Schema({
   },
   payment_status: { 
     type: String, 
-    enum: ['pending', 'paid', 'failed'], 
+    enum: ['pending', 'paid', 'partial', 'failed'], 
     default: 'pending' 
+  },
+  payment_details: {
+    sender_number: { type: String },
+    transaction_id: { type: String },
+    advance_amount: { type: Number, default: 0 }
+  },
+  courier_info: {
+    provider: { type: String },
+    consignment_id: { type: String },
+    tracking_code: { type: String },
+    status: { type: String },
+    pushed_at: { type: Date }
   },
   order_status: { 
     type: String, 
@@ -39,7 +53,9 @@ const orderSchema = new mongoose.Schema({
     default: 'pending',
     index: true
   },
-  notes: { type: String }
+  source: { type: String, default: 'website' },
+  notes: { type: String },
+  internal_notes: { type: String }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }
 });

@@ -6,6 +6,10 @@ const productSchema = new mongoose.Schema({
   title: { type: String, required: true },
   description: { type: String },
   meta_title: { type: String },
+  meta_description: { type: String },
+  sku: { type: String },
+  weight_kg: { type: Number, default: 1 },
+  compare_at_price: { type: Number },
   price_per_kg: { type: Number, required: true },
   min_order_kg: { type: Number, default: 1 },
   stock_kg: { type: Number, default: 0 },
@@ -42,8 +46,9 @@ productSchema.virtual('price_expiry_date').get(function() {
 productSchema.set('toJSON', { 
   virtuals: true,
   transform: function(doc, ret) {
-    if (ret.price_validity_days != null && ret.daysLeftForPrice === 0) {
-      ret.inStock = false;
+    // Stock availability should be based on actual stock / availability flag, not price validity expiry
+    if (ret.inStock === undefined || ret.inStock === null) {
+      ret.inStock = ret.is_available !== false && (ret.stock_kg === undefined || ret.stock_kg > 0);
     }
     return ret;
   }
@@ -52,8 +57,8 @@ productSchema.set('toJSON', {
 productSchema.set('toObject', { 
   virtuals: true,
   transform: function(doc, ret) {
-    if (ret.price_validity_days != null && ret.daysLeftForPrice === 0) {
-      ret.inStock = false;
+    if (ret.inStock === undefined || ret.inStock === null) {
+      ret.inStock = ret.is_available !== false && (ret.stock_kg === undefined || ret.stock_kg > 0);
     }
     return ret;
   }

@@ -15,7 +15,9 @@ export default function ProductCard({ product }) {
     ? product.images[0] 
     : "https://images.unsplash.com/photo-1619546813926-a78fa6372cd2?w=500";
 
-  const displayPrice = product.pricePerKg || product.price_per_kg || product.basePrice;
+  const firstVariant = product.variants && product.variants.length > 0 ? product.variants[0] : null;
+  const displayPrice = firstVariant ? firstVariant.price : (product.pricePerKg || product.price_per_kg || product.basePrice);
+  const displayUnitLabel = firstVariant ? firstVariant.label : 'kg';
   const expiryDate = product.price_expiry_date;
 
   return (
@@ -59,10 +61,23 @@ export default function ProductCard({ product }) {
           </p>
         )}
         <div className="product-prices" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-          <span className="price-current">৳ {displayPrice} / kg</span>
+          <span className="price-current">
+            {firstVariant && product.variants.length > 1 ? `Starts at ৳ ${displayPrice}` : `৳ ${displayPrice} / ${displayUnitLabel}`}
+          </span>
           {expiryDate && <LiveCountdown expiryDateString={expiryDate} />}
         </div>
 
+        {!product.inStock ? (
+          <a
+            href={`https://wa.me/8801740414134?text=${encodeURIComponent(`Assalamu Alaikum! Please notify me / pre-order when "${product.title}" is back in stock.`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn"
+            style={{ width: '100%', padding: '0.6rem 0.5rem', fontSize: '0.88rem', backgroundColor: '#25D366', color: '#fff', textAlign: 'center', textDecoration: 'none', borderRadius: '0.4rem', fontWeight: '600', display: 'block' }}
+          >
+            💬 Notify Me / Pre-order on WhatsApp
+          </a>
+        ) : (
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button 
             disabled={!product.inStock || isProcessing}
@@ -133,6 +148,7 @@ export default function ProductCard({ product }) {
             {isProcessing ? 'Wait...' : 'Buy Now'}
           </button>
         </div>
+        )}
       </div>
     </div>
   );

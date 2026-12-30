@@ -42,9 +42,11 @@ router.post('/', async (req, res) => {
       shippingAddress, 
       items, 
       paymentMethod,
+      paymentDetails,
       customerUID,
       abandonedCartId,
-      couponCode
+      couponCode,
+      notes
     } = req.body;
 
     if (!customerName || !phone || !district || !shippingAddress || !items || !Array.isArray(items) || items.length === 0) {
@@ -128,8 +130,8 @@ router.post('/', async (req, res) => {
     const orderID = await generateTrackingID();
 
     let mappedPaymentMethod = 'cash_on_delivery';
-    if (paymentMethod === 'bKash') mappedPaymentMethod = 'bkash';
-    if (paymentMethod === 'Nagad') mappedPaymentMethod = 'nagad';
+    if (paymentMethod === 'bKash' || paymentMethod === 'bkash') mappedPaymentMethod = 'bkash';
+    if (paymentMethod === 'Nagad' || paymentMethod === 'nagad') mappedPaymentMethod = 'nagad';
 
     const order = new Order({
       order_number: orderID,
@@ -138,6 +140,7 @@ router.post('/', async (req, res) => {
         name: customerName,
         phone: phone,
         address: shippingAddress,
+        district: district,
         division: district
       },
       items: orderItems,
@@ -148,6 +151,12 @@ router.post('/', async (req, res) => {
       total: totalAmount,
       payment_method: mappedPaymentMethod,
       payment_status: 'pending',
+      payment_details: paymentDetails ? {
+        sender_number: paymentDetails.senderNumber || '',
+        transaction_id: paymentDetails.transactionId || '',
+        advance_amount: Number(paymentDetails.advanceAmount) || 0
+      } : undefined,
+      notes: notes || undefined,
       order_status: 'pending'
     });
 
@@ -331,7 +340,7 @@ router.get('/admin/successful-customers', protect, async (req, res) => {
           _id: "$customer_snapshot.phone",
           customerName: { $last: "$customer_snapshot.name" },
           phone: { $first: "$customer_snapshot.phone" },
-          district: { $last: "$customer_snapshot.division" },
+          district: { $last: { $ifNull: ["$customer_snapshot.district", "$customer_snapshot.division"] } },
           shippingAddress: { $last: "$customer_snapshot.address" },
           totalOrders: { $sum: 1 },
           totalSpent: { $sum: "$total" },
@@ -342,6 +351,179 @@ router.get('/admin/successful-customers', protect, async (req, res) => {
     res.json(customers);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+});
+
+// @desc    Create a manual order from Admin (Facebook inbox / Phone orders)
+// @route   POST /api/orders/admin/manual
+// @access  Private (Admin)
+router.post('/admin/manual', protect, async (req, res) => {
+  try {
+    const {
+      customerName, phone, district, shippingAddress, items,
+      deliveryCharge, discountAmount, paymentMethod, paymentStatus,
+      senderNumber, transactionId, advanceAmount, notes, internalNotes, source
+    } = req.body;
+
+    if (!customerName || !phone || !shippingAddress || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'Customer name, phone, address, and at least one item are required' });
+    }
+
+    let subtotal = 0;
+    const orderItems = items.map(item => {
+      const qty = Number(item.quantity) || 1;
+      const price = Number(item.price) || 0;
+      const lineSub = qty * price;
+      subtotal += lineSub;
+      return {
+        product_id: item.productId,
+        product_name: item.productTitle || item.product_name || 'Product',
+        variant_name: item.variant || item.variant_name || 'Default',
+        quantity_kg: qty,
+        price_per_kg: price,
+        subtotal: lineSub
+      };
+    });
+
+    const shippingFee = Number(deliveryCharge) || 0;
+    const discount = Number(discountAmount) || 0;
+    const total = Math.max(0, subtotal - discount + shippingFee);
+    const orderID = await generateTrackingID();
+
+    let mappedMethod = 'cash_on_delivery';
+    if (paymentMethod === 'bKash' || paymentMethod === 'bkash') mappedMethod = 'bkash';
+    if (paymentMethod === 'Nagad' || paymentMethod === 'nagad') mappedMethod = 'nagad';
+
+    const order = await Order.create({
+      order_number: orderID,
+      customer_snapshot: {
+        name: customerName,
+        phone,
+        address: shippingAddress,
+        district: district || 'Dhaka',
+        division: district || 'Dhaka'
+      },
+      items: orderItems,
+      subtotal,
+      delivery_charge: shippingFee,
+      discount_amount: discount,
+      total,
+      payment_method: mappedMethod,
+      payment_status: paymentStatus || 'pending',
+      payment_details: {
+        sender_number: senderNumber || '',
+        transaction_id: transactionId || '',
+        advance_amount: Number(advanceAmount) || 0
+      },
+      order_status: 'confirmed',
+      source: source || 'facebook_inbox',
+      notes: notes || '',
+      internal_notes: internalNotes || ''
+    });
+
+    res.status(201).json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// @desc    Update order details (status, payment_status, internal_notes, customer)
+// @route   PATCH /api/orders/:id/admin
+// @access  Private (Admin)
+router.patch('/:id/admin', protect, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    const { order_status, payment_status, internal_notes, notes, customer_snapshot } = req.body;
+    if (order_status) order.order_status = order_status;
+    if (payment_status) order.payment_status = payment_status;
+    if (internal_notes !== undefined) order.internal_notes = internal_notes;
+    if (notes !== undefined) order.notes = notes;
+    if (customer_snapshot) {
+      order.customer_snapshot = { ...order.customer_snapshot.toObject(), ...customer_snapshot };
+    }
+
+    const updated = await order.save();
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// @desc    Bulk update order statuses
+// @route   PATCH /api/orders/admin/bulk-status
+// @access  Private (Admin)
+router.patch('/admin/bulk-status', protect, async (req, res) => {
+  try {
+    const { orderIds, status } = req.body;
+    if (!Array.isArray(orderIds) || orderIds.length === 0 || !status) {
+      return res.status(400).json({ message: 'orderIds array and status are required' });
+    }
+    const result = await Order.updateMany(
+      { _id: { $in: orderIds } },
+      { $set: { order_status: status } }
+    );
+    res.json({ success: true, modifiedCount: result.modifiedCount });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// @desc    Push confirmed order to Steadfast Courier (server-side API credentials from .env)
+// @route   POST /api/orders/:id/courier/steadfast
+// @access  Private (Admin)
+router.post('/:id/courier/steadfast', protect, async (req, res) => {
+  try {
+    const apiKey = process.env.STEADFAST_API_KEY;
+    const secretKey = process.env.STEADFAST_SECRET_KEY;
+    if (!apiKey || !secretKey) {
+      return res.status(400).json({
+        message: 'Steadfast API credentials (STEADFAST_API_KEY and STEADFAST_SECRET_KEY) are not configured in Server/.env'
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    const axios = require('axios');
+    const codAmount = order.payment_status === 'paid'
+      ? 0
+      : Math.max(0, order.total - (order.payment_details?.advance_amount || 0));
+
+    const payload = {
+      invoice: order.order_number,
+      recipient_name: order.customer_snapshot?.name || 'Customer',
+      recipient_phone: order.customer_snapshot?.phone || '',
+      recipient_address: `${order.customer_snapshot?.address || ''}, ${order.customer_snapshot?.district || order.customer_snapshot?.division || ''}`,
+      cod_amount: codAmount,
+      note: order.notes || 'Handle with care - Fresh Fruits'
+    };
+
+    const sfRes = await axios.post('https://portal.packzy.com/api/v1/create_order', payload, {
+      headers: {
+        'Api-Key': apiKey,
+        'Secret-Key': secretKey,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    const consignment = sfRes.data?.consignment || {};
+    order.courier_info = {
+      provider: 'Steadfast',
+      consignment_id: String(consignment.consignment_id || ''),
+      tracking_code: String(consignment.tracking_code || ''),
+      status: consignment.status || 'in_review',
+      pushed_at: new Date()
+    };
+    if (order.order_status === 'pending' || order.order_status === 'confirmed') {
+      order.order_status = 'shipped';
+    }
+    await order.save();
+
+    res.json({ success: true, courier_info: order.courier_info, order });
+  } catch (error) {
+    res.status(500).json({ message: error.response?.data?.message || error.message });
   }
 });
 

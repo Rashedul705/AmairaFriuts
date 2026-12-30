@@ -130,9 +130,11 @@ export default function UnifiedAdminDashboard() {
 
   const [shippingConfig, setShippingConfig] = useState({
     dhakaCharge: 80,
+    subDhakaCharge: 110,
     outsideDhakaCharge: 150,
-    courierName: 'Steadfast',
-    apiKey: 'steadfast_api_key_amaira_fruits_991823'
+    freeDeliveryThreshold: 0,
+    weightExtraPerKg: 0,
+    courierName: 'Steadfast'
   });
 
   const [paymentConfig, setPaymentConfig] = useState({
@@ -199,22 +201,28 @@ export default function UnifiedAdminDashboard() {
   ]);
   const [newStaff, setNewStaff] = useState({ name: '', email: '', role: 'Manager', modules: [] });
 
-  // Load Admin Token on Mount
+  // Verify Admin HttpOnly Cookie on Mount
   useEffect(() => {
-    const adminToken = localStorage.getItem('adminToken');
-    const storedUsername = localStorage.getItem('adminUsername');
-    
-    if (!adminToken) {
-      setAuthError(true);
-      setLoading(false);
-      window.location.href = '/admin/login';
-      return;
-    }
-
-    setToken(adminToken);
-    if (storedUsername) {
-      setAdminUsername(storedUsername);
-    }
+    const verifySession = async () => {
+      try {
+        const apiUrl = '';
+        const res = await fetch(`${apiUrl}/api/admin/verify`, { credentials: 'include' });
+        if (!res.ok) {
+          setAuthError(true);
+          setLoading(false);
+          window.location.href = '/admin/login';
+          return;
+        }
+        const data = await res.json();
+        setToken('cookie-auth');
+        setAdminUsername(data.username || localStorage.getItem('adminUsername') || 'Admin');
+      } catch (err) {
+        setAuthError(true);
+        setLoading(false);
+        window.location.href = '/admin/login';
+      }
+    };
+    verifySession();
   }, []);
 
   // Fetch Database Lists when Token is ready
@@ -225,7 +233,7 @@ export default function UnifiedAdminDashboard() {
 
   const loadAllAdminData = async () => {
     setLoading(true);
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     
     try {
       // 1. Fetch Products
@@ -236,7 +244,7 @@ export default function UnifiedAdminDashboard() {
 
       // 2. Fetch Orders
       const ordRes = await fetch(`${apiUrl}/api/orders`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include'
       });
       if (ordRes.status === 401) {
         handleLogout();
@@ -248,7 +256,7 @@ export default function UnifiedAdminDashboard() {
 
       // 3. Fetch Successful Customers
       const custRes = await fetch(`${apiUrl}/api/orders/admin/successful-customers`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include'
       });
       if (custRes.status === 401) {
         handleLogout();
@@ -260,7 +268,7 @@ export default function UnifiedAdminDashboard() {
 
       // 3.5 Fetch Abandoned Carts
       const abandonRes = await fetch(`${apiUrl}/api/orders/admin/abandoned-carts`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include'
       });
       if (abandonRes.ok) {
         setAbandonedCarts(await abandonRes.json());
@@ -268,7 +276,7 @@ export default function UnifiedAdminDashboard() {
 
       // 4. Fetch Support Tickets
       const tickRes = await fetch(`${apiUrl}/api/admin/tickets`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include'
       });
       if (tickRes.status === 401) {
         handleLogout();
@@ -279,7 +287,7 @@ export default function UnifiedAdminDashboard() {
       }
       
       const contactRes = await fetch(`${apiUrl}/api/contact`, {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: 'include'
       });
       if (contactRes.ok) {
         setContactMessages(await contactRes.json());
@@ -287,10 +295,20 @@ export default function UnifiedAdminDashboard() {
 
       // 5. Fetch Coupons
       const couponRes = await fetch(`${apiUrl}/api/coupons`, {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: 'include'
       });
       if (couponRes.ok) {
         setCoupons(await couponRes.json());
+      }
+
+      // 6. Fetch Persistent Store Settings
+      const settingsRes = await fetch(`${apiUrl}/api/settings/admin`, {
+        credentials: 'include'
+      });
+      if (settingsRes.ok) {
+        const sData = await settingsRes.json();
+        if (sData.shipping) setShippingConfig(prev => ({ ...prev, ...sData.shipping }));
+        if (sData.payment) setPaymentConfig(prev => ({ ...prev, ...sData.payment }));
       }
     } catch (error) {
       console.error('Failed to load control center data:', error);
@@ -299,7 +317,11 @@ export default function UnifiedAdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const apiUrl = '';
+      await fetch(`${apiUrl}/api/admin/logout`, { method: 'POST', credentials: 'include' });
+    } catch (e) {}
     localStorage.removeItem('adminToken');
     localStorage.removeItem('adminUsername');
     window.location.href = '/';
@@ -308,7 +330,7 @@ export default function UnifiedAdminDashboard() {
   // Coupon CRUD
   const handleCouponSubmit = async (e) => {
     e.preventDefault();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     
     const payload = {
       code: couponForm.code,
@@ -327,10 +349,8 @@ export default function UnifiedAdminDashboard() {
 
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
@@ -349,11 +369,11 @@ export default function UnifiedAdminDashboard() {
 
   const deleteCoupon = (id) => {
     showModalConfirm('Are you sure you want to delete this coupon?', async () => {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       try {
         const res = await fetch(`${apiUrl}/api/coupons/${id}`, {
           method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'include'
         });
         if (res.ok) {
           showModalAlert('Coupon deleted', 'Success', 'success');
@@ -389,14 +409,12 @@ export default function UnifiedAdminDashboard() {
   };
 
   const toggleCouponStatus = async (coupon) => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/coupons/${coupon._id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active: !coupon.active })
       });
       if (res.ok) {
@@ -410,7 +428,7 @@ export default function UnifiedAdminDashboard() {
   // Product CRUD
   const handleProductSubmit = async (e) => {
     e.preventDefault();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     
     // Process variantsList
     const parsedVariants = productForm.variantsList
@@ -442,10 +460,8 @@ export default function UnifiedAdminDashboard() {
 
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
@@ -465,11 +481,11 @@ export default function UnifiedAdminDashboard() {
 
   const deleteProduct = (id) => {
     showModalConfirm('Are you sure you want to delete this product?', async () => {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       try {
         const res = await fetch(`${apiUrl}/api/products/${id}`, {
           method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
+          credentials: 'include'
         });
         if (res.ok) {
           showModalAlert('Product deleted successfully', 'Success', 'success');
@@ -545,7 +561,7 @@ export default function UnifiedAdminDashboard() {
     if (!files || files.length === 0) return;
 
     const uploadedUrls = [];
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     let tokenExpired = false;
 
     for (let i = 0; i < files.length; i++) {
@@ -556,7 +572,7 @@ export default function UnifiedAdminDashboard() {
       try {
         const res = await fetch(`${apiUrl}/api/upload`, {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
+          credentials: 'include',
           body: formData
         });
         
@@ -599,14 +615,12 @@ export default function UnifiedAdminDashboard() {
 
   // Order Actions
   const handleOrderStatusUpdate = async (orderId, newStatus) => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/orders/${orderId}/status`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
       if (res.ok) {
@@ -623,14 +637,12 @@ export default function UnifiedAdminDashboard() {
 
   // Customer Actions
   const toggleCustomerBlockStatus = async (id, currentBlock) => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/admin/customers/${id}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isBlocked: !currentBlock })
       });
       if (res.ok) {
@@ -651,14 +663,12 @@ export default function UnifiedAdminDashboard() {
       return;
     }
 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/admin/customers/${id}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ loyaltyPoints: currentPoints + value })
       });
       if (res.ok) {
@@ -671,14 +681,12 @@ export default function UnifiedAdminDashboard() {
   };
 
   const saveCustomerAdminNote = async () => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/admin/customers/${selectedCustomerId}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notes: selectedCustomerNotes })
       });
       if (res.ok) {
@@ -696,14 +704,12 @@ export default function UnifiedAdminDashboard() {
     e.preventDefault();
     if (!ticketReplyText.trim()) return;
 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/admin/tickets/${replyTicketUserId}/${replyTicketId}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'Resolved', reply: ticketReplyText })
       });
       if (res.ok) {
@@ -718,14 +724,12 @@ export default function UnifiedAdminDashboard() {
   };
 
   const updateContactMessageStatus = async (msgId, newStatus) => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     try {
       const res = await fetch(`${apiUrl}/api/contact/${msgId}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
       if (res.ok) {
@@ -761,10 +765,26 @@ export default function UnifiedAdminDashboard() {
     .filter(o => o.order_status?.toLowerCase() === 'delivered')
     .reduce((acc, curr) => acc + (parseFloat(curr.total) || 0), 0);
 
-  const lowStockCount = products.filter(p => !p.inStock || (p.price_per_kg || p.pricePerKg || p.basePrice) < 500).length; // Simulated threshold
+  const lowStockCount = products.filter(p => !p.inStock || (p.stock_kg !== undefined && p.stock_kg <= 5)).length;
 
-  // Top Selling Products mock calculation
-  const topSellingProducts = products.slice(0, 3);
+  // Real Top Selling Products calculated from actual orders
+  const productSalesMap = {};
+  orders.forEach(o => {
+    if (o.order_status?.toLowerCase() === 'cancelled') return;
+    (o.items || []).forEach(item => {
+      const name = item.product_name || item.productTitle || 'Unknown Product';
+      const qty = Number(item.quantity_kg || item.quantity) || 1;
+      const rev = Number(item.subtotal) || (qty * (Number(item.price_per_kg || item.price) || 0));
+      if (!productSalesMap[name]) {
+        productSalesMap[name] = { title: name, unitsSold: 0, revenue: 0 };
+      }
+      productSalesMap[name].unitsSold += qty;
+      productSalesMap[name].revenue += rev;
+    });
+  });
+  const topSellingProducts = Object.values(productSalesMap)
+    .sort((a, b) => b.unitsSold - a.unitsSold)
+    .slice(0, 5);
   
   // Calculate real daily sales trend and order counts for the last 7 days exactly
   const salesGraphData = [];
@@ -880,9 +900,7 @@ export default function UnifiedAdminDashboard() {
                 {[
                   { label: 'All Products', icon: '📝' },
                   { label: 'Add Product', icon: '➕' },
-                  { label: 'Categories', icon: '🗂️' },
-                  { label: 'Brands', icon: '🏷️' },
-                  { label: 'Attributes', icon: '🎨' }
+                  { label: 'Categories', icon: '🗂️' }
                 ].map(sub => (
                   <button
                     key={sub.label}
@@ -905,24 +923,17 @@ export default function UnifiedAdminDashboard() {
             )}
           </div>
 
-          {/* Simple Tab list mapping */}
+          {/* Simple Tab list mapping (incomplete mockup sections hidden until backend APIs exist) */}
           {[
             { id: 'Orders', icon: '🛒', label: 'Orders' },
             { id: 'Customers', icon: '👥', label: 'Customers' },
             { id: 'Reviews', icon: '⭐', label: 'Reviews' },
             { id: 'Coupons', icon: '🎟️', label: 'Coupons' },
-            { id: 'Flash Sales', icon: '⚡', label: 'Flash Sales' },
             { id: 'Shipping', icon: '🚚', label: 'Shipping' },
             { id: 'Payments', icon: '💳', label: 'Payments' },
-            { id: 'Marketing', icon: '📣', label: 'Marketing' },
             { id: 'Reports', icon: '📈', label: 'Reports' },
-            { id: 'Blog', icon: '📝', label: 'Blog' },
-            { id: 'CMS', icon: '🌐', label: 'CMS' },
             { id: 'Support', icon: '💬', label: 'Support' },
-            { id: 'Notifications', icon: '🔔', label: 'Notifications' },
-            { id: 'Staff & Roles', icon: '🔐', label: 'Staff & Roles' },
-            { id: 'Settings', icon: '⚙️', label: 'Settings' },
-            { id: 'Backup', icon: '💾', label: 'Backup' }
+            { id: 'Settings', icon: '⚙️', label: 'Settings' }
           ].map(menu => (
             <button
               key={menu.id}
@@ -1097,11 +1108,13 @@ export default function UnifiedAdminDashboard() {
                           <span>🏆</span> Top Selling Products
                         </h4>
                         <ul style={{ paddingLeft: '1rem', marginTop: '0.75rem', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          {topSellingProducts.map(p => (
-                            <li key={p._id}>
-                              <strong>{p.title}</strong> - ৳{p.price_per_kg || p.pricePerKg || p.basePrice} ({p.category})
+                          {topSellingProducts.length > 0 ? topSellingProducts.map((p, idx) => (
+                            <li key={idx}>
+                              <strong>{p.title}</strong> — {p.unitsSold} sold (৳{p.revenue.toLocaleString()})
                             </li>
-                          ))}
+                          )) : (
+                            <li style={{ color: 'var(--text-muted)' }}>No sales recorded yet.</li>
+                          )}
                         </ul>
                       </div>
 
@@ -1146,7 +1159,7 @@ export default function UnifiedAdminDashboard() {
                             <tr key={o._id}>
                               <td><strong>{o.order_number}</strong></td>
                               <td>{o.customer_snapshot?.name} ({o.customer_snapshot?.phone})</td>
-                              <td>{o.items?.map(i => `${i.productTitle} (${i.variant})`).join(', ')}</td>
+                              <td>{o.items?.map(i => `${i.product_name || i.productTitle || 'Item'} (${i.variant_name || i.variant || 'Default'}) x${i.quantity_kg || i.quantity || 1}`).join(', ')}</td>
                               <td>৳{o.total}</td>
                               <td>
                                 <span className={`ticket-badge ${o.order_status === 'delivered' ? 'resolved' : 'open'}`}>
@@ -1582,89 +1595,152 @@ export default function UnifiedAdminDashboard() {
               {/* =============================================================== */}
               {activeMenu === 'Orders' && (
                 <div>
-                  <div style={{ display: 'flex', gap: '1rem', borderBottom: '2px solid var(--border-color)', marginBottom: '1.5rem', paddingBottom: '0.5rem' }}>
-                    <h3 
-                      onClick={() => setOrderTab('Successful')}
-                      style={{ cursor: 'pointer', margin: 0, color: orderTab === 'Successful' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: orderTab === 'Successful' ? '3px solid var(--primary)' : 'none', paddingBottom: '0.5rem' }}
-                    >
-                      🌟 Successful Orders
-                    </h3>
-                    <h3 
-                      onClick={() => setOrderTab('Abandoned')}
-                      style={{ cursor: 'pointer', margin: 0, color: orderTab === 'Abandoned' ? '#ef4444' : 'var(--text-muted)', borderBottom: orderTab === 'Abandoned' ? '3px solid #ef4444' : 'none', paddingBottom: '0.5rem' }}
-                    >
-                      🛒 Abandoned Orders
-                    </h3>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '2px solid var(--border-color)', marginBottom: '1.5rem', paddingBottom: '0.5rem' }}>
+                    <div style={{ display: 'flex', gap: '1.25rem' }}>
+                      <h3 
+                        onClick={() => setOrderTab('Successful')}
+                        style={{ cursor: 'pointer', margin: 0, color: orderTab === 'Successful' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: orderTab === 'Successful' ? '3px solid var(--primary)' : 'none', paddingBottom: '0.5rem' }}
+                      >
+                        🛒 Orders ({orders.length})
+                      </h3>
+                      <h3 
+                        onClick={() => setOrderTab('Abandoned')}
+                        style={{ cursor: 'pointer', margin: 0, color: orderTab === 'Abandoned' ? '#ef4444' : 'var(--text-muted)', borderBottom: orderTab === 'Abandoned' ? '3px solid #ef4444' : 'none', paddingBottom: '0.5rem' }}
+                      >
+                        ⚠️ Abandoned Carts ({abandonedCarts.length})
+                      </h3>
+                    </div>
                   </div>
 
                   {orderTab === 'Successful' && (
-                    <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
+                    <div className="admin-table-container" style={{ marginTop: '1rem', overflowX: 'auto' }}>
                       <table className="admin-table">
                         <thead>
                           <tr>
-                            <th>Order ID</th>
-                            <th>Customer Details</th>
-                            <th>Product</th>
-                            <th>Grand Total</th>
-                            <th>Status</th>
-                            <th>Update Status</th>
-                            <th>Invoice Panel</th>
+                            <th>Order ID &amp; Date</th>
+                            <th>Customer &amp; Quick Contact</th>
+                            <th>Items</th>
+                            <th>Payment &amp; TrxID</th>
+                            <th>Total</th>
+                            <th>Status &amp; Courier</th>
+                            <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                        {orders.map(o => (
+                        {orders.map(o => {
+                          const phoneClean = (o.customer_snapshot?.phone || '').replace(/[\s-]/g, '');
+                          const waPhone = phoneClean.startsWith('0') ? `88${phoneClean}` : phoneClean;
+                          const bdDate = o.created_at ? new Date(o.created_at).toLocaleDateString('en-GB') : '-';
+                          return (
                           <tr key={o._id}>
                             <td>
                               <strong>{o.order_number}</strong>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                {new Date(o.created_at).toLocaleDateString()}
-                              </div>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{bdDate}</div>
+                              {o.source && o.source !== 'website' && (
+                                <span style={{ fontSize: '0.68rem', background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>{o.source}</span>
+                              )}
                             </td>
                             <td>
                               <strong>{o.customer_snapshot?.name}</strong>
-                              <div style={{ fontSize: '0.8rem' }}>📞 {o.customer_snapshot?.phone}</div>
-                              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>📍 {o.customer_snapshot?.address}, {o.customer_snapshot?.division}</div>
+                              <div style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                                <span>{o.customer_snapshot?.phone}</span>
+                                {phoneClean && (
+                                  <>
+                                    <a href={`tel:${phoneClean}`} title="Call Customer" style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.4rem', borderRadius: '4px', fontSize: '0.72rem', textDecoration: 'none', fontWeight: '600' }}>📞 Call</a>
+                                    <a href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`Assalamu Alaikum ${o.customer_snapshot?.name || ''}, regarding your Amaira Fruits order ${o.order_number}:`)}`} target="_blank" rel="noopener noreferrer" title="WhatsApp Customer" style={{ background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: '4px', fontSize: '0.72rem', textDecoration: 'none', fontWeight: '600' }}>💬 WA</a>
+                                  </>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                                📍 {o.customer_snapshot?.address}, {o.customer_snapshot?.district || o.customer_snapshot?.division || ''}
+                              </div>
                             </td>
                             <td>
                               {o.items?.map((item, idx) => (
-                                <div key={idx} style={{ marginBottom: '0.25rem' }}>
-                                  {item.product_name}
-                                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-hover)' }}>Variant: {item.variant_name} · Qty: {item.quantity_kg}</div>
+                                <div key={idx} style={{ marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                                  {item.product_name || item.productTitle}
+                                  <div style={{ fontSize: '0.73rem', color: 'var(--accent-hover)' }}>
+                                    {item.variant_name || item.variant} × {item.quantity_kg || item.quantity}
+                                  </div>
                                 </div>
                               ))}
                             </td>
-                            <td><strong>৳{o.total}</strong></td>
                             <td>
-                              <span className={`ticket-badge ${o.order_status === 'delivered' ? 'resolved' : 'open'}`}>
-                                {o.order_status}
+                              <div style={{ fontSize: '0.8rem', fontWeight: '600', textTransform: 'uppercase' }}>
+                                {o.payment_method === 'cash_on_delivery' ? 'COD' : o.payment_method}
+                              </div>
+                              <span className={`ticket-badge ${o.payment_status === 'paid' ? 'resolved' : 'open'}`} style={{ fontSize: '0.7rem' }}>
+                                {o.payment_status || 'pending'}
                               </span>
+                              {o.payment_details?.transaction_id && (
+                                <div style={{ fontSize: '0.72rem', color: '#e2136e', marginTop: '0.2rem' }}>
+                                  TrxID: <strong>{o.payment_details.transaction_id}</strong>
+                                  {o.payment_details.sender_number && <div>From: {o.payment_details.sender_number}</div>}
+                                </div>
+                              )}
                             </td>
+                            <td><strong>৳{o.total}</strong></td>
                             <td>
                               <select 
                                 className="form-input" 
-                                style={{ padding: '0.25rem', fontSize: '0.8rem', width: '120px' }}
+                                style={{ padding: '0.25rem', fontSize: '0.8rem', width: '115px', marginBottom: '0.35rem' }}
                                 value={o.order_status}
-                                onChange={(e) => handleOrderStatusUpdate(o._id, e.target.value)}
+                                onChange={(e) => {
+                                  const nextStatus = e.target.value;
+                                  if (window.confirm(`Change order ${o.order_number} status to "${nextStatus}"?`)) {
+                                    handleOrderStatusUpdate(o._id, nextStatus);
+                                  }
+                                }}
                               >
                                 <option value="pending">Pending</option>
                                 <option value="confirmed">Confirmed</option>
+                                <option value="processing">Processing</option>
                                 <option value="shipped">Shipped</option>
                                 <option value="delivered">Delivered</option>
                                 <option value="cancelled">Cancelled</option>
                               </select>
+                              {o.courier_info?.tracking_code ? (
+                                <div style={{ fontSize: '0.72rem', color: '#0369a1' }}>
+                                  🚚 {o.courier_info.provider}: <strong>{o.courier_info.tracking_code}</strong>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={async () => {
+                                    if (!window.confirm(`Push order ${o.order_number} to Steadfast Courier?`)) return;
+                                    try {
+                                      const apiUrl = '';
+                                      const res = await fetch(`${apiUrl}/api/orders/${o._id}/courier/steadfast`, {
+                                        method: 'POST',
+                                        credentials: 'include'
+                                      });
+                                      const data = await res.json();
+                                      if (!res.ok) throw new Error(data.message || 'Courier push failed');
+                                      showModalAlert(`Pushed to Steadfast! Tracking: ${data.courier_info?.tracking_code}`, 'Courier Dispatched', 'success');
+                                      loadAllAdminData();
+                                    } catch (err) {
+                                      showModalAlert(err.message, 'Courier Error', 'error');
+                                    }
+                                  }}
+                                  className="btn btn-outline"
+                                  style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem', display: 'block' }}
+                                >
+                                  🚚 Send to Steadfast
+                                </button>
+                              )}
                             </td>
                             <td>
-                              <div style={{ display: 'flex', gap: '0.25rem' }}>
-                                <button onClick={() => { setSelectedOrder(o); setShowPackingSlip(false); }} className="btn btn-outline" style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                              <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                                <button onClick={() => { setSelectedOrder(o); setShowPackingSlip(false); }} className="btn btn-outline" style={{ padding: '0.3rem 0.55rem', fontSize: '0.75rem' }}>
                                   Invoice 🖨️
                                 </button>
-                        <button onClick={() => { setSelectedOrder(o); setShowPackingSlip(true); }} className="btn btn-outline" style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                                <button onClick={() => { setSelectedOrder(o); setShowPackingSlip(true); }} className="btn btn-outline" style={{ padding: '0.3rem 0.55rem', fontSize: '0.75rem' }}>
                                   Slip
                                 </button>
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -2029,45 +2105,73 @@ export default function UnifiedAdminDashboard() {
               {/* 13. SHIPPING TAB */}
               {/* =============================================================== */}
               {activeMenu === 'Shipping' && (
-                <div style={{ maxWidth: '600px' }}>
-                  <h3>🚚 Shipping Configuration & Courier API Setup</h3>
+                <div style={{ maxWidth: '640px' }}>
+                  <h3>🚚 Shipping Configuration &amp; Courier Setup</h3>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem' }}>
                     
                     <div className="form-group">
-                      <label className="form-label">Default Shipping Charge (Inside Dhaka, ৳)</label>
+                      <label className="form-label">Inside Dhaka Delivery Charge (৳)</label>
                       <input 
-                        type="number" className="form-input" value={shippingConfig.dhakaCharge}
-                        onChange={e => setShippingConfig({ ...shippingConfig, dhakaCharge: parseInt(e.target.value) })}
+                        type="number" className="form-input" value={shippingConfig.dhakaCharge ?? 80}
+                        onChange={e => setShippingConfig({ ...shippingConfig, dhakaCharge: parseInt(e.target.value) || 0 })}
                       />
                     </div>
 
                     <div className="form-group">
-                      <label className="form-label">Default Shipping Charge (Outside Dhaka, ৳)</label>
+                      <label className="form-label">Sub-Dhaka Delivery Charge (Gazipur, Narayanganj, Savar, Keraniganj) (৳)</label>
                       <input 
-                        type="number" className="form-input" value={shippingConfig.outsideDhakaCharge}
-                        onChange={e => setShippingConfig({ ...shippingConfig, outsideDhakaCharge: parseInt(e.target.value) })}
+                        type="number" className="form-input" value={shippingConfig.subDhakaCharge ?? 110}
+                        onChange={e => setShippingConfig({ ...shippingConfig, subDhakaCharge: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Outside Dhaka Delivery Charge (৳)</label>
+                      <input 
+                        type="number" className="form-input" value={shippingConfig.outsideDhakaCharge ?? 150}
+                        onChange={e => setShippingConfig({ ...shippingConfig, outsideDhakaCharge: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Weight-Based Extra Charge per Kg above 5kg (৳, 0 = disabled)</label>
+                      <input 
+                        type="number" className="form-input" value={shippingConfig.weightExtraPerKg ?? 0}
+                        onChange={e => setShippingConfig({ ...shippingConfig, weightExtraPerKg: parseInt(e.target.value) || 0 })}
                       />
                     </div>
 
                     <div className="form-group">
                       <label className="form-label">Courier Partner Selection</label>
-                      <select className="form-input" value={shippingConfig.courierName} onChange={e => setShippingConfig({ ...shippingConfig, courierName: e.target.value })}>
+                      <select className="form-input" value={shippingConfig.courierName || 'Steadfast'} onChange={e => setShippingConfig({ ...shippingConfig, courierName: e.target.value })}>
                         <option value="Steadfast">Steadfast Courier API</option>
                         <option value="Pathao">Pathao Delivery API</option>
-                        <option value="RedX">RedX Courier Integration</option>
                       </select>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                        🔒 Courier API keys (<code>STEADFAST_API_KEY</code> / <code>STEADFAST_SECRET_KEY</code>) are stored securely on the server in <code>Server/.env</code> and never exposed to the browser.
+                      </p>
                     </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Courier Client API Access Key</label>
-                      <input 
-                        type="text" className="form-input" value={shippingConfig.apiKey}
-                        onChange={e => setShippingConfig({ ...shippingConfig, apiKey: e.target.value })}
-                      />
-                    </div>
-
-                    <button onClick={() => showModalAlert('Courier configs and delivery tariffs updated!', 'Shipping Settings Saved', 'success')} className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: '1rem' }}>
+                    <button
+                      onClick={async () => {
+                        try {
+                          const apiUrl = '';
+                          const res = await fetch(`${apiUrl}/api/settings`, {
+                            method: 'PUT',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ shipping: shippingConfig })
+                          });
+                          if (!res.ok) throw new Error('Failed to save shipping settings');
+                          showModalAlert('Shipping charges & courier settings saved to database!', 'Shipping Settings Saved', 'success');
+                        } catch (err) {
+                          showModalAlert(err.message, 'Save Failed', 'error');
+                        }
+                      }}
+                      className="btn btn-primary"
+                      style={{ alignSelf: 'flex-start', marginTop: '0.5rem' }}
+                    >
                       Save Shipping Configurations
                     </button>
 
@@ -2079,45 +2183,86 @@ export default function UnifiedAdminDashboard() {
               {/* 14. PAYMENTS TAB */}
               {/* =============================================================== */}
               {activeMenu === 'Payments' && (
-                <div style={{ maxWidth: '600px' }}>
-                  <h3>💳 Payment Gateway Configuration</h3>
+                <div style={{ maxWidth: '640px' }}>
+                  <h3>💳 Payment Methods &amp; Partial Advance Settings</h3>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginTop: '1.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem' }}>
                     
                     <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
-                        <strong>bKash Direct Gateway API</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Merchant wallet: {paymentConfig.bkashMerchant}</div>
+                        <strong>Cash on Delivery (COD)</strong>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Pay in cash when fresh fruits arrive</div>
                       </div>
-                      <input type="checkbox" checked={paymentConfig.bkashEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, bkashEnabled: e.target.checked })} />
+                      <input type="checkbox" checked={paymentConfig.codEnabled !== false} onChange={e => setPaymentConfig({ ...paymentConfig, codEnabled: e.target.checked })} />
                     </div>
 
-                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <strong>Nagad Checkout Integration</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Merchant wallet: {paymentConfig.nagadMerchant}</div>
+                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                        <strong>bKash (Send Money)</strong>
+                        <input type="checkbox" checked={!!paymentConfig.bkashEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, bkashEnabled: e.target.checked })} />
                       </div>
-                      <input type="checkbox" checked={paymentConfig.nagadEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, nagadEnabled: e.target.checked })} />
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="bKash Personal/Merchant Number"
+                        value={paymentConfig.bkashNumber || paymentConfig.bkashMerchant || ''}
+                        onChange={e => setPaymentConfig({ ...paymentConfig, bkashNumber: e.target.value })}
+                      />
                     </div>
 
-                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <strong>SSLCommerz API Hub</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Aggregated local banking cards support</div>
+                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                        <strong>Nagad (Send Money)</strong>
+                        <input type="checkbox" checked={!!paymentConfig.nagadEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, nagadEnabled: e.target.checked })} />
                       </div>
-                      <input type="checkbox" checked={paymentConfig.sslEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, sslEnabled: e.target.checked })} />
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Nagad Personal/Merchant Number"
+                        value={paymentConfig.nagadNumber || paymentConfig.nagadMerchant || ''}
+                        onChange={e => setPaymentConfig({ ...paymentConfig, nagadNumber: e.target.value })}
+                      />
                     </div>
 
-                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <strong>Cash on Delivery (COD) Option</strong>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Hand cash collection on fruit dropoff</div>
+                    <div style={{ padding: '1.25rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                        <div>
+                          <strong>Partial Advance for COD Perishable Orders</strong>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Require a small advance via bKash/Nagad to confirm COD fruit crates</div>
+                        </div>
+                        <input type="checkbox" checked={!!paymentConfig.partialAdvanceEnabled} onChange={e => setPaymentConfig({ ...paymentConfig, partialAdvanceEnabled: e.target.checked })} />
                       </div>
-                      <span className="ticket-badge resolved">Always Enabled</span>
+                      {paymentConfig.partialAdvanceEnabled && (
+                        <input
+                          type="number"
+                          className="form-input"
+                          placeholder="Advance Amount (৳)"
+                          value={paymentConfig.partialAdvanceAmount ?? 200}
+                          onChange={e => setPaymentConfig({ ...paymentConfig, partialAdvanceAmount: parseInt(e.target.value) || 0 })}
+                        />
+                      )}
                     </div>
 
-                    <button onClick={() => showModalAlert('Payment Gateways configurations updated!', 'Payment Settings Saved', 'success')} className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: '1rem' }}>
-                      Update Gateway API Parameters
+                    <button
+                      onClick={async () => {
+                        try {
+                          const apiUrl = '';
+                          const res = await fetch(`${apiUrl}/api/settings`, {
+                            method: 'PUT',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ payment: paymentConfig })
+                          });
+                          if (!res.ok) throw new Error('Failed to save payment settings');
+                          showModalAlert('Payment settings saved to database!', 'Payment Settings Saved', 'success');
+                        } catch (err) {
+                          showModalAlert(err.message, 'Save Failed', 'error');
+                        }
+                      }}
+                      className="btn btn-primary"
+                      style={{ alignSelf: 'flex-start', marginTop: '0.5rem' }}
+                    >
+                      Save Payment Settings
                     </button>
 
                   </div>
@@ -2153,43 +2298,79 @@ export default function UnifiedAdminDashboard() {
               {/* =============================================================== */}
               {/* 16. REPORTS & ANALYTICS TAB */}
               {/* =============================================================== */}
-              {activeMenu === 'Reports' && (
-                <div>
-                  <h3>📈 Financial Sales & Audit Report</h3>
-                  <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th>Reporting Month</th>
-                          <th>Total Orders</th>
-                          <th>Revenue Generated</th>
-                          <th>Fulfillment Rate</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td><strong>June 2026 (Current)</strong></td>
-                          <td>{orders.length} Orders</td>
-                          <td><strong>৳ {totalRevenue}</strong></td>
-                          <td>{orders.length > 0 ? ((orders.filter(o => o.order_status === 'delivered').length / orders.length) * 100).toFixed(0) : 100}%</td>
-                        </tr>
-                        <tr>
-                          <td>May 2026</td>
-                          <td>142 Orders</td>
-                          <td>৳ 189,450</td>
-                          <td>98%</td>
-                        </tr>
-                        <tr>
-                          <td>April 2026</td>
-                          <td>89 Orders</td>
-                          <td>৳ 112,050</td>
-                          <td>95%</td>
-                        </tr>
-                      </tbody>
-                    </table>
+              {activeMenu === 'Reports' && (() => {
+                const monthlyMap = {};
+                orders.forEach(o => {
+                  const dt = new Date(o.created_at || o.createdAt || Date.now());
+                  const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+                  const label = dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+                  if (!monthlyMap[key]) {
+                    monthlyMap[key] = { key, label, totalOrders: 0, deliveredOrders: 0, revenue: 0 };
+                  }
+                  monthlyMap[key].totalOrders += 1;
+                  if (o.order_status === 'delivered') {
+                    monthlyMap[key].deliveredOrders += 1;
+                    monthlyMap[key].revenue += Number(o.total) || 0;
+                  }
+                });
+                const monthlyRows = Object.values(monthlyMap).sort((a, b) => b.key.localeCompare(a.key));
+
+                const exportReportsCsv = () => {
+                  const headers = ['Month', 'Total Orders', 'Delivered Orders', 'Delivered Revenue (BDT)', 'Fulfillment Rate (%)'];
+                  const rows = monthlyRows.map(r => [
+                    r.label,
+                    r.totalOrders,
+                    r.deliveredOrders,
+                    r.revenue,
+                    r.totalOrders > 0 ? Math.round((r.deliveredOrders / r.totalOrders) * 100) : 0
+                  ]);
+                  const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `amaira-fruits-report-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                };
+
+                return (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                      <h3 style={{ margin: 0 }}>📈 Financial Sales &amp; Audit Report</h3>
+                      <button onClick={exportReportsCsv} className="btn btn-outline" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
+                        ⬇️ Export CSV
+                      </button>
+                    </div>
+                    <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
+                      <table className="admin-table">
+                        <thead>
+                          <tr>
+                            <th>Reporting Month</th>
+                            <th>Total Orders</th>
+                            <th>Delivered</th>
+                            <th>Revenue Generated</th>
+                            <th>Fulfillment Rate</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {monthlyRows.length === 0 ? (
+                            <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No orders recorded yet.</td></tr>
+                          ) : monthlyRows.map(row => (
+                            <tr key={row.key}>
+                              <td><strong>{row.label}</strong></td>
+                              <td>{row.totalOrders} Orders</td>
+                              <td>{row.deliveredOrders}</td>
+                              <td><strong>৳ {row.revenue.toLocaleString()}</strong></td>
+                              <td>{row.totalOrders > 0 ? Math.round((row.deliveredOrders / row.totalOrders) * 100) : 0}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* =============================================================== */}
               {/* 17. BLOG TAB */}
@@ -2506,6 +2687,54 @@ export default function UnifiedAdminDashboard() {
                     <button onClick={() => showModalAlert('System parameters updated!', 'Settings Updated', 'success')} className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: '1rem' }}>
                       Save Settings
                     </button>
+
+                    <hr style={{ margin: '1.5rem 0', borderColor: 'var(--border-color)' }} />
+
+                    <h3>🔐 Change Admin Password</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const currentPassword = e.target.currentPassword.value;
+                        const newPassword = e.target.newPassword.value;
+                        const confirmPassword = e.target.confirmPassword.value;
+                        if (newPassword !== confirmPassword) {
+                          showModalAlert('New password and confirmation do not match.', 'Validation Error', 'error');
+                          return;
+                        }
+                        try {
+                          const apiUrl = '';
+                          const res = await fetch(`${apiUrl}/api/admin/change-password`, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ currentPassword, newPassword })
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.message || 'Failed to change password');
+                          e.target.reset();
+                          showModalAlert('Admin password updated successfully!', 'Password Changed', 'success');
+                        } catch (err) {
+                          showModalAlert(err.message, 'Error', 'error');
+                        }
+                      }}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+                    >
+                      <div className="form-group">
+                        <label className="form-label">Current Password</label>
+                        <input type="password" name="currentPassword" className="form-input" required />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">New Password (min 8 characters)</label>
+                        <input type="password" name="newPassword" className="form-input" minLength={8} required />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Confirm New Password</label>
+                        <input type="password" name="confirmPassword" className="form-input" minLength={8} required />
+                      </div>
+                      <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
+                        Update Admin Password
+                      </button>
+                    </form>
 
                   </div>
                 </div>

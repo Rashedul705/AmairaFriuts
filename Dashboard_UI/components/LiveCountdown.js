@@ -15,7 +15,7 @@ export default function LiveCountdown({ expiryDateString }) {
       const distance = expiryTime - now;
 
       if (distance <= 0) {
-        setTimeLeft('Offer Expired');
+        setTimeLeft('');
         return;
       }
 

@@ -13,9 +13,9 @@ export default function Navbar() {
   const { cartCount } = useCart();
 
   useEffect(() => {
-    // Check local storage for session states on render and path changes
-    const adminToken = localStorage.getItem('adminToken');
-    setIsAdmin(!!adminToken);
+    // Check admin session via username hint (actual auth is HttpOnly cookie)
+    const adminUser = localStorage.getItem('adminUsername');
+    setIsAdmin(!!adminUser);
 
     const userToken = localStorage.getItem('userToken');
     const storedName = localStorage.getItem('userName');

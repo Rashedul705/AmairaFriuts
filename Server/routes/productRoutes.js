@@ -84,14 +84,17 @@ router.get('/:slug', async (req, res) => {
 router.post('/', protect, async (req, res) => {
   try {
     clearCache();
-    const { title, description, pricePerKg, daysLeftForPrice, images, category, variants, inStock, stockQuantity, freeDelivery } = req.body;
+    const {
+      title, description, pricePerKg, daysLeftForPrice, images, category, variants,
+      inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
+      metaTitle, metaDescription
+    } = req.body;
 
     if (!title || !pricePerKg || !category) {
       return res.status(400).json({ message: 'Please provide title, pricePerKg, and category' });
     }
 
-    let slug = generateSlug(title);
-    // Check if slug already exists and append random numbers if it does
+    let slug = customSlug ? generateSlug(customSlug) : generateSlug(title);
     const existing = await Product.findOne({ slug });
     if (existing) {
       slug = `${slug}-${Math.floor(Math.random() * 10000)}`;
@@ -102,6 +105,11 @@ router.post('/', protect, async (req, res) => {
       title,
       slug,
       description,
+      meta_title: metaTitle || '',
+      meta_description: metaDescription || '',
+      sku: sku || '',
+      weight_kg: weightKg !== undefined ? Number(weightKg) : 1,
+      compare_at_price: compareAtPrice !== undefined && compareAtPrice !== '' ? Number(compareAtPrice) : undefined,
       price_per_kg: pricePerKg,
       price_validity_days: daysLeftForPrice,
       price_updated_at: Date.now(),
@@ -109,7 +117,7 @@ router.post('/', protect, async (req, res) => {
       category,
       variants: variants || [],
       inStock: inStock !== undefined ? inStock : true,
-      stock_kg: stockQuantity !== undefined ? stockQuantity : 0,
+      stock_kg: stockQuantity !== undefined ? Number(stockQuantity) : 0,
       freeDelivery: freeDelivery !== undefined ? freeDelivery : false,
     });
 
@@ -126,7 +134,11 @@ router.post('/', protect, async (req, res) => {
 router.put('/:id', protect, async (req, res) => {
   try {
     clearCache();
-    const { title, description, pricePerKg, daysLeftForPrice, images, category, variants, inStock, stockQuantity, freeDelivery } = req.body;
+    const {
+      title, description, pricePerKg, daysLeftForPrice, images, category, variants,
+      inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
+      metaTitle, metaDescription
+    } = req.body;
 
     const product = await Product.findById(req.params.id);
 
@@ -134,9 +146,13 @@ router.put('/:id', protect, async (req, res) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    product.name = title || product.name;
-    product.title = title || product.title;
-    if (title && title !== product.title) {
+    if (customSlug && customSlug.trim() !== product.slug) {
+      let newSlug = generateSlug(customSlug);
+      const existing = await Product.findOne({ slug: newSlug });
+      product.slug = (existing && existing._id.toString() !== product._id.toString())
+        ? `${newSlug}-${Math.floor(Math.random() * 10000)}`
+        : newSlug;
+    } else if (title && title !== product.title) {
       let newSlug = generateSlug(title);
       const existing = await Product.findOne({ slug: newSlug });
       if (existing && existing._id.toString() !== product._id.toString()) {
@@ -145,7 +161,15 @@ router.put('/:id', protect, async (req, res) => {
         product.slug = newSlug;
       }
     }
+
+    product.name = title || product.name;
+    product.title = title || product.title;
     product.description = description !== undefined ? description : product.description;
+    if (metaTitle !== undefined) product.meta_title = metaTitle;
+    if (metaDescription !== undefined) product.meta_description = metaDescription;
+    if (sku !== undefined) product.sku = sku;
+    if (weightKg !== undefined) product.weight_kg = Number(weightKg) || 1;
+    if (compareAtPrice !== undefined) product.compare_at_price = compareAtPrice !== '' ? Number(compareAtPrice) : undefined;
     product.price_per_kg = pricePerKg !== undefined ? pricePerKg : product.price_per_kg;
     if (daysLeftForPrice !== undefined && daysLeftForPrice !== product.daysLeftForPrice) {
       product.price_validity_days = daysLeftForPrice;
@@ -155,7 +179,7 @@ router.put('/:id', protect, async (req, res) => {
     product.category = category || product.category;
     product.variants = variants || product.variants;
     product.inStock = inStock !== undefined ? inStock : product.inStock;
-    product.stock_kg = stockQuantity !== undefined ? stockQuantity : product.stock_kg;
+    product.stock_kg = stockQuantity !== undefined ? Number(stockQuantity) : product.stock_kg;
     product.freeDelivery = freeDelivery !== undefined ? freeDelivery : product.freeDelivery;
 
     const updatedProduct = await product.save();

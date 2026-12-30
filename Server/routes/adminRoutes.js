@@ -5,10 +5,50 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { protect } = require('../middleware/auth');
 
-// Helper to generate token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'amaira_secret_key_123', {
-    expiresIn: '30d',
+// Simple in-memory login rate limiter (max 5 attempts per 15 mins per IP)
+const loginAttempts = new Map();
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_LOGIN_ATTEMPTS = 5;
+
+const loginRateLimiter = (req, res, next) => {
+  const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const record = loginAttempts.get(ip);
+
+  if (record && now - record.firstAttempt < RATE_LIMIT_WINDOW_MS) {
+    if (record.count >= MAX_LOGIN_ATTEMPTS) {
+      const retryAfterSec = Math.ceil((RATE_LIMIT_WINDOW_MS - (now - record.firstAttempt)) / 1000);
+      return res.status(429).json({
+        message: `Too many login attempts. Please try again in ${Math.ceil(retryAfterSec / 60)} minute(s).`
+      });
+    }
+    record.count += 1;
+  } else {
+    loginAttempts.set(ip, { count: 1, firstAttempt: now });
+  }
+  next();
+};
+
+// Helper to generate token (24h expiry)
+const generateToken = (id, username) => {
+  if (!process.env.JWT_SECRET) {
+    console.error('[AUTH ERROR] JWT_SECRET is not configured in Server/.env');
+    return null;
+  }
+  return jwt.sign({ id, username }, process.env.JWT_SECRET, {
+    expiresIn: '24h',
+  });
+};
+
+// Helper to set HttpOnly auth cookie
+const setAuthCookie = (res, token) => {
+  const isProd = process.env.NODE_ENV === 'production';
+  res.cookie('adminToken', token, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    path: '/'
   });
 };
 
@@ -16,23 +56,28 @@ const generateToken = (id) => {
 const ensureAdminExists = async () => {
   const adminCount = await Admin.countDocuments();
   if (adminCount === 0) {
-    const defaultUser = process.env.ADMIN_USERNAME || 'admin';
-    const defaultPass = process.env.ADMIN_PASSWORD || 'amaira12345';
-    const salt = await bcrypt.genSalt(10);
+    const defaultUser = process.env.ADMIN_USERNAME;
+    const defaultPass = process.env.ADMIN_PASSWORD;
+    if (!defaultUser || !defaultPass) {
+      console.error('[AUTH ERROR] ADMIN_USERNAME and ADMIN_PASSWORD must be set in Server/.env to seed initial admin.');
+      return false;
+    }
+    const salt = await bcrypt.genSalt(12);
     const hashedPassword = await bcrypt.hash(defaultPass, salt);
     
     await Admin.create({
       username: defaultUser,
       password: hashedPassword
     });
-    console.log(`Default admin seeded successfully! Username: ${defaultUser}`);
+    console.log(`Initial admin seeded successfully! Username: ${defaultUser}`);
   }
+  return true;
 };
 
 // @desc    Admin login
 // @route   POST /api/admin/login
 // @access  Public
-router.post('/login', async (req, res) => {
+router.post('/login', loginRateLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
 
@@ -43,7 +88,7 @@ router.post('/login', async (req, res) => {
     // Proactively seed admin if it's the first time
     await ensureAdminExists();
 
-    const admin = await Admin.findOne({ username });
+    const admin = await Admin.findOne({ username: username.trim() });
     if (!admin) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -53,10 +98,67 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
+    // Reset rate limit on successful login
+    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    loginAttempts.delete(ip);
+
+    const token = generateToken(admin._id, admin.username);
+    if (!token) {
+      return res.status(500).json({ message: 'Server authentication is misconfigured (JWT_SECRET missing).' });
+    }
+    setAuthCookie(res, token);
+
     res.json({
-      token: generateToken(admin._id),
+      success: true,
       username: admin.username
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// @desc    Admin logout (clears HttpOnly cookie)
+// @route   POST /api/admin/logout
+// @access  Public
+router.post('/logout', (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
+  res.clearCookie('adminToken', {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/'
+  });
+  res.json({ success: true, message: 'Logged out successfully' });
+});
+
+// @desc    Change admin password
+// @route   POST /api/admin/change-password
+// @access  Private (Admin)
+router.post('/change-password', protect, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: 'Current password and new password are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'New password must be at least 8 characters long' });
+    }
+
+    const admin = await Admin.findById(req.adminId);
+    if (!admin) {
+      return res.status(404).json({ message: 'Admin account not found' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    admin.password = await bcrypt.hash(newPassword, salt);
+    await admin.save();
+
+    res.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

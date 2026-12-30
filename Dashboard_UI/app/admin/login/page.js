@@ -11,11 +11,21 @@ export default function AdminLogin() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    // Redirect if already logged in
-    const token = localStorage.getItem('adminToken');
-    if (token) {
-      router.push('/admin/dashboard');
-    }
+    // Redirect if already logged in via HttpOnly cookie
+    const checkAuth = async () => {
+      try {
+        const apiUrl = '';
+        const res = await fetch(`${apiUrl}/api/admin/verify`, {
+          credentials: 'include'
+        });
+        if (res.ok) {
+          router.push('/admin/dashboard');
+        }
+      } catch (e) {
+        // Not logged in
+      }
+    };
+    checkAuth();
   }, [router]);
 
   const handleLoginSubmit = async (e) => {
@@ -24,9 +34,10 @@ export default function AdminLogin() {
     setError('');
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const response = await fetch(`${apiUrl}/api/admin/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -42,8 +53,7 @@ export default function AdminLogin() {
         throw new Error(data.message || 'Invalid credentials');
       }
 
-      // Successful login
-      localStorage.setItem('adminToken', data.token);
+      // Successful login (JWT is stored in HttpOnly cookie by server)
       localStorage.setItem('adminUsername', data.username);
       
       router.push('/admin/dashboard');

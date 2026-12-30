@@ -10,17 +10,28 @@ export default function AdminNav() {
   const [username, setUsername] = useState('Admin');
 
   useEffect(() => {
-    const token = localStorage.getItem('adminToken');
-    const storedUsername = localStorage.getItem('adminUsername');
-    
-    if (!token) {
-      router.push('/admin/login');
-    } else if (storedUsername) {
-      setUsername(storedUsername);
-    }
-  }, [pathname]);
+    const verifyAdmin = async () => {
+      try {
+        const apiUrl = '';
+        const res = await fetch(`${apiUrl}/api/admin/verify`, { credentials: 'include' });
+        if (!res.ok) {
+          router.push('/admin/login');
+          return;
+        }
+        const data = await res.json();
+        setUsername(data.username || localStorage.getItem('adminUsername') || 'Admin');
+      } catch (e) {
+        router.push('/admin/login');
+      }
+    };
+    verifyAdmin();
+  }, [pathname, router]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const apiUrl = '';
+      await fetch(`${apiUrl}/api/admin/logout`, { method: 'POST', credentials: 'include' });
+    } catch (e) {}
     localStorage.removeItem('adminToken');
     localStorage.removeItem('adminUsername');
     router.push('/');

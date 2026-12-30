@@ -97,7 +97,7 @@ export default function AccountPage() {
   useEffect(() => {
     if (!token) return;
     
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = '';
     
     async function loadAccountData() {
       try {
@@ -149,7 +149,7 @@ export default function AccountPage() {
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/user/profile`, {
         method: 'POST',
         headers: {
@@ -176,7 +176,7 @@ export default function AccountPage() {
   const handleAddressSubmit = async (e) => {
     e.preventDefault();
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const payload = editingAddress ? { ...addressForm, id: editingAddress } : addressForm;
       
       const res = await fetch(`${apiUrl}/api/user/addresses`, {
@@ -214,7 +214,7 @@ export default function AccountPage() {
   const deleteAddress = (addrId) => {
     showModalConfirm('Are you sure you want to delete this address?', async () => {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+        const apiUrl = '';
         const res = await fetch(`${apiUrl}/api/user/addresses/${addrId}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
@@ -236,7 +236,7 @@ export default function AccountPage() {
   // Toggle Wishlist item
   const toggleWishlist = async (productId) => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/user/wishlist`, {
         method: 'POST',
         headers: {
@@ -258,7 +258,7 @@ export default function AccountPage() {
   const handleTicketSubmit = async (e) => {
     e.preventDefault();
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/user/tickets`, {
         method: 'POST',
         headers: {
@@ -286,7 +286,7 @@ export default function AccountPage() {
   const cancelOrder = (orderID, mongoID) => {
     showModalConfirm('Are you sure you want to cancel this order?', async () => {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+        const apiUrl = '';
         const res = await fetch(`${apiUrl}/api/orders/${mongoID}/status`, {
           method: 'PATCH',
           headers: {
@@ -330,7 +330,7 @@ export default function AccountPage() {
     try {
       setTrackingResult(null);
       setTrackingError('');
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/orders/track/${trackOrderID.trim()}`);
       if (res.ok) {
         const data = await res.json();
@@ -355,7 +355,7 @@ export default function AccountPage() {
         sms: channel === 'sms' ? val : profile?.notificationSettings?.sms,
         push: channel === 'push' ? val : profile?.notificationSettings?.push
       };
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+      const apiUrl = '';
       const res = await fetch(`${apiUrl}/api/user/notifications/settings`, {
         method: 'POST',
         headers: {
@@ -1181,7 +1181,7 @@ export default function AccountPage() {
                   <h2 style={{ fontSize: '1.5rem', margin: 0 }}>Notification Alerts</h2>
                   {profile?.notifications?.some(n => !n.read) && (
                     <button onClick={async () => {
-                      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+                      const apiUrl = '';
                       const res = await fetch(`${apiUrl}/api/user/notifications/read`, {
                         method: 'POST',
                         headers: { 'Authorization': `Bearer ${token}` }

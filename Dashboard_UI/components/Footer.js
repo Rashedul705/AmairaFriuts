@@ -33,10 +33,29 @@ export default function Footer() {
             </ul>
           </div>
           <div>
+            <h4>Policies &amp; Trust</h4>
+            <ul className="footer-links">
+              <li><a href="/privacy-policy">Privacy Policy</a></li>
+              <li><a href="/refund-policy">Refund &amp; Replacement Policy</a></li>
+              <li><a href="/terms-and-conditions">Terms &amp; Conditions</a></li>
+            </ul>
+          </div>
+          <div>
             <h4>Contact Info</h4>
-            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>📞 Phone: +880 1740-414134</p>
-            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>✉️ Email: sales@amairafruits.com</p>
-            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>📍 Address: Banani, Dhaka, Bangladesh</p>
+            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>📞 Phone: <a href="tel:+8801740414134" style={{ color: 'inherit' }}>+880 1740-414134</a></p>
+            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>✉️ Email: <a href="mailto:sales@amairafruits.com" style={{ color: 'inherit' }}>sales@amairafruits.com</a></p>
+            <p style={{ fontSize: '0.9rem', marginBottom: '0.75rem' }}>📍 Address: Banani, Dhaka, Bangladesh</p>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+              <a href="https://www.facebook.com/amairafruits" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--primary)', textDecoration: 'underline' }}>
+                Facebook Page
+              </a>
+              <a href="https://m.me/amairafruits" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--primary)', textDecoration: 'underline' }}>
+                Messenger
+              </a>
+              <a href="https://wa.me/8801740414134" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', fontWeight: '600', color: '#25D366', textDecoration: 'underline' }}>
+                WhatsApp
+              </a>
+            </div>
           </div>
         </div>
         <div className="footer-bottom">

@@ -25,8 +25,8 @@ export default function ProductDetails() {
   useEffect(() => {
     async function fetchProduct() {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-        const res = await fetch(`${apiUrl}/api/products/${slug}`, { cache: 'no-store' });
+        const apiUrl = '';
+        const res = await fetch(`${apiUrl}/api/products/${slug}`, { cache: 'no-store', credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
           setProduct(data);
@@ -298,8 +298,19 @@ export default function ProductDetails() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {!product.inStock ? (
-                  <div style={{ padding: '1rem', backgroundColor: '#f8d7da', color: '#721c24', borderRadius: '0.5rem', textAlign: 'center', fontWeight: 'bold' }}>
-                    Currently Out of Stock
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div style={{ padding: '0.85rem', backgroundColor: '#f8d7da', color: '#721c24', borderRadius: '0.5rem', textAlign: 'center', fontWeight: 'bold' }}>
+                      Currently Out of Stock
+                    </div>
+                    <a
+                      href={`https://wa.me/8801740414134?text=${encodeURIComponent(`Assalamu Alaikum! Please notify me / pre-order when "${product.title}" is back in stock.`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn"
+                      style={{ width: '100%', padding: '0.9rem', fontSize: '1rem', backgroundColor: '#25D366', color: '#fff', textAlign: 'center', textDecoration: 'none', borderRadius: '0.5rem', fontWeight: '700' }}
+                    >
+                      💬 Notify Me / Pre-order via WhatsApp
+                    </a>
                   </div>
                 ) : (
                   <>
@@ -335,11 +346,13 @@ export default function ProductDetails() {
             </div>
 
             <div style={{ marginTop: '2rem', backgroundColor: '#f1f5f9', padding: '1.5rem', borderRadius: '0.5rem' }}>
-              <h4 style={{ marginBottom: '0.5rem', color: 'var(--primary)' }}>Delivery Notes:</h4>
-              <ul style={{ fontSize: '0.9rem', color: 'var(--text-main)', paddingLeft: '1.25rem' }}>
-                <li>Orders placed before 4:00 PM are delivered next day.</li>
-                <li>Payment is strictly Cash on Delivery (COD) or mobile banking.</li>
-                <li>Package weight and quality guaranteed.</li>
+              <h4 style={{ marginBottom: '0.75rem', color: 'var(--primary)' }}>Delivery Charges &amp; Info:</h4>
+              <ul style={{ fontSize: '0.9rem', color: 'var(--text-main)', paddingLeft: '1.25rem', lineHeight: '1.7' }}>
+                <li><strong>Inside Dhaka:</strong> ৳ 80 (Delivery within 24–48 hours after harvest dispatch).</li>
+                <li><strong>Outside Dhaka:</strong> ৳ 150 (Delivery within 2–4 working days nationwide via courier).</li>
+                {product.freeDelivery && <li><strong>Special Offer:</strong> Free Delivery applies to this product!</li>}
+                <li>Payment via Cash on Delivery (COD), bKash, or Nagad.</li>
+                <li>Freshness &amp; weight guaranteed — see our <a href="/refund-policy" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Refund &amp; Replacement Policy</a>.</li>
               </ul>
             </div>
           </div>

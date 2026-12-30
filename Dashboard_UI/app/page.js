@@ -7,7 +7,7 @@ export default async function Home() {
   let products = [];
   
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
+    const apiUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
     const res = await fetch(`${apiUrl}/api/products`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
@@ -104,20 +104,20 @@ export default async function Home() {
         <div className="container">
           <div className="stats-grid">
             <div>
-              <div className="stats-number">50K+</div>
-              <div className="stats-label">Happy Customers</div>
+              <div className="stats-number">64</div>
+              <div className="stats-label">Districts Covered</div>
             </div>
             <div>
               <div className="stats-number">50+</div>
-              <div className="stats-label">Registered Gardens</div>
+              <div className="stats-label">Partner Orchards</div>
             </div>
             <div>
               <div className="stats-number">100%</div>
-              <div className="stats-label">Quality Assured</div>
+              <div className="stats-label">Chemical-Free Harvest</div>
             </div>
             <div>
-              <div className="stats-number">42–72H</div>
-              <div className="stats-label">Estimated Delivery</div>
+              <div className="stats-number">24–48H</div>
+              <div className="stats-label">Inside Dhaka Delivery</div>
             </div>
           </div>
         </div>

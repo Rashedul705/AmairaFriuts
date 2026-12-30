@@ -4,6 +4,18 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import {
+  amountDueCod,
+  deliveryChargeLabel,
+  formatAddress,
+  formatDhakaDateTime,
+  isUnpaidCod,
+  normalizeStoreInfo,
+  orderStatusLabel,
+  paymentMethodLabel,
+  paymentStatusLabel,
+} from '@/lib/orderDisplay';
+import { fetchStoreSettings } from '@/lib/store';
 
 export default function AccountPage() {
   const [activeTab, setActiveTab] = useState('Dashboard');
@@ -14,6 +26,7 @@ export default function AccountPage() {
   
   // Modals / Details states
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [storeInfo, setStoreInfo] = useState(normalizeStoreInfo());
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
   const [showTicketForm, setShowTicketForm] = useState(false);
@@ -82,6 +95,7 @@ export default function AccountPage() {
       return;
     }
     setToken(userToken);
+    fetchStoreSettings().then((settings) => setStoreInfo(normalizeStoreInfo(settings.store)));
     
     // Set initial profile name from localStorage
     const storedName = localStorage.getItem('userName') || 'Customer';
@@ -407,7 +421,7 @@ export default function AccountPage() {
 
   return (
     <section className="section-padding" style={{ minHeight: '85vh', backgroundColor: 'var(--bg-main)' }}>
-      <div className="container">
+      <div className="container account-screen">
         
         <div style={{ marginBottom: '2.5rem' }}>
           <h1 style={{ fontSize: '2.25rem', color: 'var(--primary)', fontWeight: '800' }}>My Account</h1>
@@ -1382,80 +1396,149 @@ export default function AccountPage() {
 
       {/* DETAILED INVOICE PRINTABLE MODAL */}
       {selectedInvoice && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1.5rem' }}>
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '1rem', padding: '2rem', maxWidth: '650px', width: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
+        <div className="invoice-modal" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1.5rem' }}>
+          <div className="invoice-modal-card" style={{ backgroundColor: '#ffffff', borderRadius: '1rem', padding: '1.25rem', maxWidth: '760px', width: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
             
             {/* Printable Area */}
-            <div className="invoice-print-area" style={{ padding: '0.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid var(--primary)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
-                <div>
-                  <div style={{ marginBottom: '0.2rem' }}>
-                    <img src="/logo.png" alt="Amaira Fruits" style={{ height: '40px', width: 'auto' }} />
+            <div className="invoice-print-area">
+              {(() => {
+                const invoiceItems = Array.isArray(selectedInvoice.items) && selectedInvoice.items.length > 0
+                  ? selectedInvoice.items
+                  : [{
+                      product_name: selectedInvoice.productTitle,
+                      variant_name: selectedInvoice.variant,
+                      quantity_kg: selectedInvoice.quantity,
+                      price_per_kg: selectedInvoice.quantity ? ((selectedInvoice.totalAmount - (selectedInvoice.shippingFee || 0)) / selectedInvoice.quantity) : selectedInvoice.totalAmount,
+                      subtotal: (selectedInvoice.totalAmount || 0) - (selectedInvoice.shippingFee || 0),
+                    }];
+                const deliveryCharge = selectedInvoice.delivery_charge ?? selectedInvoice.shippingFee ?? 0;
+                const grandTotal = selectedInvoice.total ?? selectedInvoice.totalAmount ?? 0;
+                const subtotal = selectedInvoice.subtotal ?? (grandTotal - deliveryCharge + (selectedInvoice.discount_amount || 0));
+                const customer = selectedInvoice.customer_snapshot || {
+                  name: selectedInvoice.customerName,
+                  address: selectedInvoice.shippingAddress,
+                  district: selectedInvoice.district,
+                  phone: selectedInvoice.phone,
+                };
+                return (
+                  <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', borderBottom: '2px solid var(--primary)', paddingBottom: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                  <div style={{ marginBottom: '0.35rem' }}>
+                    <img src="/logo.png" alt={storeInfo.name} style={{ height: '40px', width: 'auto' }} />
                   </div>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Premium safe chemical-free fruits chain</p>
+                  <p style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0 }}>{storeInfo.name}</p>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.15rem 0 0' }}>{storeInfo.address}</p>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>Phone: {storeInfo.phone}</p>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>{storeInfo.email}</p>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>{storeInfo.website}</p>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <h3 style={{ fontSize: '1.1rem', margin: 0 }}>INVOICE</h3>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Order ID: {selectedInvoice.orderID}</p>
+                <div style={{ textAlign: 'right', minWidth: 0, flex: '1 1 180px' }}>
+                  <h3 style={{ fontSize: '1.1rem', margin: 0 }}>Customer Invoice</h3>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.25rem 0 0', overflowWrap: 'anywhere' }}>Order ID: {selectedInvoice.order_number || selectedInvoice.orderID}</p>
                 </div>
               </div>
 
               <div className="grid grid-2" style={{ fontSize: '0.85rem', marginBottom: '1.5rem' }}>
                 <div>
-                  <h4 style={{ fontWeight: 'bold', color: 'var(--primary)' }}>Customer Details:</h4>
-                  <p style={{ fontWeight: 'bold', fontSize: '0.9rem', marginTop: '0.25rem' }}>{selectedInvoice.customerName}</p>
-                  <p style={{ color: 'var(--text-muted)' }}>{selectedInvoice.shippingAddress}, {selectedInvoice.district}</p>
-                  <p>Phone: {selectedInvoice.phone}</p>
+                  <h4 style={{ fontWeight: 'bold', color: 'var(--primary)', margin: 0 }}>Delivery Address</h4>
+                  <p style={{ fontWeight: 'bold', fontSize: '0.9rem', marginTop: '0.25rem' }}>{customer.name}</p>
+                  <p style={{ color: 'var(--text-muted)' }}>{formatAddress(customer)}</p>
+                  <p>Phone: {customer.phone}</p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <h4 style={{ fontWeight: 'bold', color: 'var(--primary)' }}>Invoice Summary:</h4>
-                  <p style={{ marginTop: '0.25rem' }}>Date: {new Date(selectedInvoice.createdAt).toLocaleDateString()}</p>
-                  <p>Method: {selectedInvoice.paymentMethod || 'COD'}</p>
-                  <p style={{ fontWeight: 'bold' }}>Status: {selectedInvoice.orderStatus}</p>
+                  <h4 style={{ fontWeight: 'bold', color: 'var(--primary)', margin: 0 }}>Payment Summary</h4>
+                  <p style={{ marginTop: '0.25rem' }}>Date Placed: {formatDhakaDateTime(selectedInvoice.created_at || selectedInvoice.createdAt)}</p>
+                  <p>Method: {paymentMethodLabel(selectedInvoice.payment_method || selectedInvoice.paymentMethod)}</p>
+                  <p>Payment Status: {paymentStatusLabel(selectedInvoice.payment_status || selectedInvoice.paymentStatus)}</p>
+                  <p style={{ fontWeight: 'bold' }}>Order Status: {orderStatusLabel(selectedInvoice.order_status || selectedInvoice.orderStatus)}</p>
                 </div>
               </div>
 
-              {/* Items Table */}
+              <div className="invoice-table-wrap">
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-color)', borderTop: '1px solid var(--border-color)', textAlign: 'left', backgroundColor: 'var(--bg-main)' }}>
-                    <th style={{ padding: '0.5rem' }}>Product Title</th>
+                    <th style={{ padding: '0.5rem' }}>Product</th>
                     <th style={{ padding: '0.5rem' }}>Variant</th>
+                    <th style={{ padding: '0.5rem', textAlign: 'right' }}>Unit Price</th>
                     <th style={{ padding: '0.5rem', textAlign: 'center' }}>Qty</th>
-                    <th style={{ padding: '0.5rem', textAlign: 'right' }}>Price</th>
+                    <th style={{ padding: '0.5rem', textAlign: 'right' }}>Line Total</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <td style={{ padding: '0.5rem' }}>{selectedInvoice.productTitle}</td>
-                    <td style={{ padding: '0.5rem' }}>{selectedInvoice.variant}</td>
-                    <td style={{ padding: '0.5rem', textAlign: 'center' }}>{selectedInvoice.quantity}</td>
-                    <td style={{ padding: '0.5rem', textAlign: 'right' }}>
-                      ৳{selectedInvoice.totalAmount - selectedInvoice.shippingFee}
-                    </td>
-                  </tr>
+                  {invoiceItems.map((item, idx) => {
+                    const qty = Number(item.quantity_kg ?? item.quantity) || 0;
+                    const unit = Number(item.price_per_kg ?? item.price) || 0;
+                    const lineTotal = item.subtotal ?? (unit * qty);
+                    return (
+                    <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '0.5rem' }}>{item.product_name || item.productTitle}</td>
+                      <td style={{ padding: '0.5rem' }}>{item.variant_name || item.variant}</td>
+                      <td style={{ padding: '0.5rem', textAlign: 'right' }}>৳{unit}</td>
+                      <td style={{ padding: '0.5rem', textAlign: 'center' }}>{qty}</td>
+                      <td style={{ padding: '0.5rem', textAlign: 'right' }}>৳{lineTotal}</td>
+                    </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-
-              {/* Price calculations */}
-              <div style={{ width: '50%', marginLeft: '50%', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Subtotal:</span>
-                  <span>৳{selectedInvoice.totalAmount - selectedInvoice.shippingFee}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Delivery Fee:</span>
-                  <span>৳{selectedInvoice.shippingFee}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid var(--primary)', paddingTop: '0.5rem', fontWeight: 'bold', fontSize: '0.95rem' }}>
-                  <span>Grand Total:</span>
-                  <span>৳{selectedInvoice.totalAmount}</span>
-                </div>
               </div>
+              <div className="invoice-items-mobile">
+                {invoiceItems.map((item, idx) => {
+                  const qty = Number(item.quantity_kg ?? item.quantity) || 0;
+                  const unit = Number(item.price_per_kg ?? item.price) || 0;
+                  const lineTotal = item.subtotal ?? (unit * qty);
+                  return (
+                    <div key={idx} className="invoice-item-card">
+                      <strong>{item.product_name || item.productTitle}</strong>
+                      <div className="invoice-item-meta"><span>Variant</span><span>{item.variant_name || item.variant}</span></div>
+                      <div className="invoice-item-meta"><span>Unit Price</span><span>৳{unit}</span></div>
+                      <div className="invoice-item-meta"><span>Qty</span><span>{qty}</span></div>
+                      <div className="invoice-item-meta"><span>Line Total</span><span>৳{lineTotal}</span></div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ width: 'min(100%, 280px)', marginLeft: 'auto', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                  <span>Subtotal</span>
+                  <span>৳{subtotal}</span>
+                </div>
+                {(selectedInvoice.discount_amount || 0) > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                    <span>Discount{selectedInvoice.coupon_code ? ` (${selectedInvoice.coupon_code})` : ''}</span>
+                    <span>- ৳{selectedInvoice.discount_amount}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                  <span>Delivery Charge</span>
+                  <span>{deliveryChargeLabel(deliveryCharge)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', borderTop: '2px solid var(--primary)', paddingTop: '0.5rem', fontWeight: 'bold', fontSize: '0.95rem' }}>
+                  <span>Grand Total</span>
+                  <span>৳{grandTotal}</span>
+                </div>
+                {isUnpaidCod(selectedInvoice) && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', fontWeight: 'bold' }}>
+                    <span>Amount Due (COD)</span>
+                    <span>৳{amountDueCod({ ...selectedInvoice, total: grandTotal })}</span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '0.85rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <p style={{ margin: 0, fontWeight: 700, color: 'var(--primary)' }}>Thank you for shopping with {storeInfo.name}.</p>
+                <p style={{ margin: '0.35rem 0 0' }}>Returns: contact us within 24 hours of delivery with your Order ID and photos if items arrive damaged. See amairafruits.com/refund-policy.</p>
+              </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* Modal Controls */}
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '2.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem' }}>
+            <div className="invoice-modal-actions" style={{ display: 'flex', gap: '1rem', marginTop: '2.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem' }}>
               <button onClick={() => window.print()} className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
                 Print Invoice 🖨️
               </button>

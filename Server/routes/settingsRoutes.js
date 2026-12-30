@@ -19,7 +19,14 @@ router.get('/', async (req, res) => {
     const settings = await getOrCreateSettings();
     res.json({
       shipping: settings.shipping,
-      payment: settings.payment
+      payment: settings.payment,
+      store: {
+        name: settings.store?.name || 'Amaira Fruits',
+        address: settings.store?.address || 'Banani, Dhaka, Bangladesh',
+        phone: settings.store?.phone || '01740414134',
+        email: settings.store?.email || 'sales@amairafruits.com',
+        website: settings.store?.website || 'amairafruits.com'
+      }
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

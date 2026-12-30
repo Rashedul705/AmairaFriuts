@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import N8nChat from "@/components/N8nChat";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import { CartProvider } from "@/context/CartContext";
+import CartToast from "@/components/CartToast";
 import { GoogleTagManager } from '@next/third-parties/google';
 import GTMDebugPanel from "@/components/GTMDebugPanel";
 import GtmGuards from "@/components/GtmGuards";
@@ -105,6 +106,7 @@ export default function RootLayout({ children }) {
             {children}
           </main>
           <Footer />
+          <CartToast />
           <N8nChat />
           <FloatingWhatsApp />
           <GTMDebugPanel />

@@ -8,7 +8,7 @@ import { fetchStoreSettings, DEFAULT_SHIPPING } from '@/lib/store';
 
 export default function ProductDetailsClient({ initialProduct }) {
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, showCartToast } = useCart();
   const viewItemFired = useRef(false);
 
   const [product] = useState(initialProduct);
@@ -67,7 +67,7 @@ export default function ProductDetailsClient({ initialProduct }) {
     for (let i = 0; i < quantity; i++) {
       addToCart(product, selectedVariant);
     }
-    alert(`${quantity}x ${product.title} added to cart!`);
+    showCartToast(`${quantity}x ${product.title} added to cart`);
     setTimeout(() => setIsProcessing(false), 500);
   };
 
@@ -145,17 +145,22 @@ export default function ProductDetailsClient({ initialProduct }) {
               {product.variants && product.variants.length > 0 && (
                 <div className="variant-selector" style={{ marginBottom: '1.5rem' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--primary)', display: 'block', marginBottom: '0.5rem' }}>Select Variant:</label>
-                  {product.variants.map((v, i) => (
-                    <div
+                  {product.variants.map((v, i) => {
+                    const selected = Boolean(selectedVariant && selectedVariant.label === v.label);
+                    return (
+                    <button
                       key={i}
-                      className={`variant-option ${selectedVariant && selectedVariant.label === v.label ? 'selected' : ''}`}
+                      type="button"
+                      aria-pressed={selected}
+                      className={`variant-option ${selected ? 'selected' : ''}`}
                       onClick={() => setSelectedVariant(v)}
-                      style={{ padding: '0.75rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', marginBottom: '0.5rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', backgroundColor: selectedVariant && selectedVariant.label === v.label ? 'var(--secondary)' : 'transparent' }}
+                      style={{ padding: '0.75rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', marginBottom: '0.5rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', backgroundColor: selected ? 'var(--secondary)' : 'transparent' }}
                     >
-                      <span style={{ fontWeight: selectedVariant && selectedVariant.label === v.label ? 'bold' : 'normal' }}>{v.label}</span>
+                      <span style={{ fontWeight: selected ? 'bold' : 'normal' }}>{v.label}</span>
                       <span style={{ fontWeight: 'bold' }}>৳ {v.price}</span>
-                    </div>
-                  ))}
+                    </button>
+                    );
+                  })}
                 </div>
               )}
 

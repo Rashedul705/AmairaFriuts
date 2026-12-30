@@ -47,7 +47,7 @@ export default async function Home() {
         <div className="container" style={{ position: 'relative', zIndex: 1 }}>
           <div className="hero-content">
             <span className="badge badge-accent" style={{ marginBottom: '1rem', display: 'inline-block', fontWeight: 'bold' }}>
-              🍒 Season 2026 · Pre-order Open
+              🍒 Season 2027 · Pre-order Open
             </span>
             <h1 style={{ fontSize: '3.75rem', fontWeight: '800', textShadow: '0 2px 4px rgba(0,0,0,0.3)' }}>Amaira Fruits Ltd.</h1>
             <p style={{ fontSize: '1.2rem', textShadow: '0 1px 2px rgba(0,0,0,0.3)', marginBottom: '2.5rem' }}>

@@ -19,6 +19,13 @@ const storeSettingsSchema = new mongoose.Schema({
     partialAdvanceEnabled: { type: Boolean, default: false },
     partialAdvanceAmount: { type: Number, default: 200 }
   },
+  store: {
+    name: { type: String, default: 'Amaira Fruits' },
+    address: { type: String, default: 'Banani, Dhaka, Bangladesh' },
+    phone: { type: String, default: '01740414134' },
+    email: { type: String, default: 'sales@amairafruits.com' },
+    website: { type: String, default: 'amairafruits.com' }
+  },
   blacklistedPhones: [{ type: String }]
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }

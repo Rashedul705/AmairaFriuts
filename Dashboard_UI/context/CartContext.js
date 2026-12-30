@@ -12,6 +12,7 @@ export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [cartNotice, setCartNotice] = useState('');
+  const [cartToast, setCartToast] = useState(null);
 
   useEffect(() => {
     const savedCart = localStorage.getItem('cart');
@@ -185,6 +186,12 @@ export function CartProvider({ children }) {
     setCartNotice('');
   };
 
+  const showCartToast = (message) => {
+    setCartToast({ message, id: Date.now() });
+  };
+
+  const hideCartToast = () => setCartToast(null);
+
   const cartTotal = cartItems.reduce((total, item) => total + itemPrice(item) * item.quantity, 0);
   const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
 
@@ -201,6 +208,9 @@ export function CartProvider({ children }) {
         cartCount,
         cartNotice,
         setCartNotice,
+        cartToast,
+        showCartToast,
+        hideCartToast,
         refreshCartFromCatalog,
       }}
     >

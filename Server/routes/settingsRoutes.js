@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const StoreSettings = require('../models/StoreSettings');
-const { protect } = require('../middleware/auth');
+const { protectAdmin } = require('../middleware/auth');
 
 const getOrCreateSettings = async () => {
   let settings = await StoreSettings.findOne({ key: 'default' });
@@ -29,7 +29,7 @@ router.get('/', async (req, res) => {
 // @desc    Get full admin store settings (including blacklistedPhones)
 // @route   GET /api/settings/admin
 // @access  Private (Admin)
-router.get('/admin', protect, async (req, res) => {
+router.get('/admin', protectAdmin, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
     res.json(settings);
@@ -41,7 +41,7 @@ router.get('/admin', protect, async (req, res) => {
 // @desc    Update store settings
 // @route   PUT /api/settings
 // @access  Private (Admin)
-router.put('/', protect, async (req, res) => {
+router.put('/', protectAdmin, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
     const { shipping, payment, blacklistedPhones } = req.body;

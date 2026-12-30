@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+require('./Customer');
 
 const orderItemSchema = new mongoose.Schema({
   product_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
@@ -11,7 +12,7 @@ const orderItemSchema = new mongoose.Schema({
 
 const orderSchema = new mongoose.Schema({
   order_number: { type: String, required: true, unique: true, index: true },
-  customer_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', index: true },
+  customer_id: { type: String, index: true },
   customer_snapshot: {
     name: { type: String, required: true },
     phone: { type: String, required: true },
@@ -49,13 +50,16 @@ const orderSchema = new mongoose.Schema({
   },
   order_status: { 
     type: String, 
-    enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'], 
+    enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'], 
     default: 'pending',
     index: true
   },
   source: { type: String, default: 'website' },
   notes: { type: String },
-  internal_notes: { type: String }
+  internal_notes: { type: String },
+  admin_seen: { type: Boolean, default: false, index: true },
+  idempotency_key: { type: String, index: true, sparse: true },
+  cod_amount: { type: Number, default: 0 }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }
 });

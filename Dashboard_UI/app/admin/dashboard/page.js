@@ -51,6 +51,14 @@ export default function UnifiedAdminDashboard() {
     setMobileSidebarOpen(false);
   }, [activeMenu, activeSubMenu]);
 
+  useEffect(() => {
+    if (activeMenu === 'Orders' && token) {
+      fetch('/api/orders/admin/mark-seen', { method: 'PATCH', credentials: 'include' })
+        .then(() => setUnseenOrders(0))
+        .catch(() => {});
+    }
+  }, [activeMenu, token]);
+
   // Premium Dialog Modal state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogTitle, setDialogTitle] = useState('Notification');
@@ -85,12 +93,10 @@ export default function UnifiedAdminDashboard() {
   const [contactMessages, setContactMessages] = useState([]);
 
   // Mock State Lists (kept in local memory for live interactive panel editing)
-  const [categories, setCategories] = useState([
-    { id: '1', name: 'Fresh Mangoes', parent: 'Fruits', slug: 'fresh-mangoes' },
-    { id: '2', name: 'Premium Combos', parent: 'Gift Boxes', slug: 'premium-combos' },
-    { id: '3', name: 'Premium Dates', parent: 'Imported', slug: 'premium-dates' },
-    { id: '4', name: 'Sweet Pickles', parent: 'Pickles', slug: 'sweet-pickles' }
-  ]);
+  const [categories, setCategories] = useState([]);
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [unseenOrders, setUnseenOrders] = useState(0);
+  const [reports, setReports] = useState(null);
 
   const [brands, setBrands] = useState([
     { id: '1', name: 'Amaira Fruits', logo: '🍒', banner: 'garden.jpg' },
@@ -166,6 +172,7 @@ export default function UnifiedAdminDashboard() {
     pricePerKg: '',
     daysLeftForPrice: '',
     category: CATEGORIES[0],
+    slug: '',
     mainImage: '',
     galleryImages: [],
     variantsList: [],
@@ -183,7 +190,7 @@ export default function UnifiedAdminDashboard() {
   });
 
   // Form States (Generic Add Forms)
-  const [newCat, setNewCat] = useState({ name: '', parent: 'None', slug: '', seo: '' });
+  const [newCat, setNewCat] = useState({ name: '', name_bn: '', slug: '', emoji: '', image: '', sort_order: '', active: true });
   const [newBrand, setNewBrand] = useState({ name: '', logo: '', banner: '' });
   const [newAttr, setNewAttr] = useState({ name: '', values: '' });
   
@@ -309,6 +316,22 @@ export default function UnifiedAdminDashboard() {
         const sData = await settingsRes.json();
         if (sData.shipping) setShippingConfig(prev => ({ ...prev, ...sData.shipping }));
         if (sData.payment) setPaymentConfig(prev => ({ ...prev, ...sData.payment }));
+      }
+
+      const catRes = await fetch(`${apiUrl}/api/categories/admin`, { credentials: 'include' });
+      if (catRes.ok) {
+        setCategories(await catRes.json());
+      }
+
+      const unseenRes = await fetch(`${apiUrl}/api/orders/admin/unseen-count`, { credentials: 'include' });
+      if (unseenRes.ok) {
+        const unseenData = await unseenRes.json();
+        setUnseenOrders(unseenData.count || 0);
+      }
+
+      const reportsRes = await fetch(`${apiUrl}/api/orders/admin/reports`, { credentials: 'include' });
+      if (reportsRes.ok) {
+        setReports(await reportsRes.json());
       }
     } catch (error) {
       console.error('Failed to load control center data:', error);
@@ -442,14 +465,20 @@ export default function UnifiedAdminDashboard() {
       pricePerKg: parseFloat(productForm.pricePerKg),
       price_per_kg: parseFloat(productForm.pricePerKg),
       basePrice: parseFloat(productForm.pricePerKg),
-      daysLeftForPrice: productForm.daysLeftForPrice ? parseInt(productForm.daysLeftForPrice) : undefined,
-      originalPrice: productForm.daysLeftForPrice ? parseInt(productForm.daysLeftForPrice) : undefined,
+      daysLeftForPrice: productForm.daysLeftForPrice !== '' ? parseInt(productForm.daysLeftForPrice, 10) : undefined,
+      price_validity_days: productForm.daysLeftForPrice !== '' ? parseInt(productForm.daysLeftForPrice, 10) : undefined,
       category: productForm.category,
+      slug: productForm.slug || undefined,
       images: productForm.mainImage ? [productForm.mainImage, ...productForm.galleryImages] : productForm.galleryImages,
       variants: parsedVariants,
       freeDelivery: productForm.freeDelivery,
       inStock: productForm.inStock,
-      stockQuantity: Number(productForm.stockQuantity) || 0
+      stockQuantity: Number(productForm.stockQuantity) || 0,
+      stock_kg: Number(productForm.stockQuantity) || 0,
+      sku: productForm.sku,
+      weightKg: Number(productForm.weight) || 1,
+      metaTitle: productForm.seoTitle,
+      metaDescription: productForm.seoMeta
     };
 
     try {
@@ -510,22 +539,23 @@ export default function UnifiedAdminDashboard() {
       title: prod.title,
       description: prod.description || '',
       pricePerKg: prod.pricePerKg ? prod.pricePerKg.toString() : (prod.price_per_kg ? prod.price_per_kg.toString() : (prod.basePrice ? prod.basePrice.toString() : '')),
-      daysLeftForPrice: prod.daysLeftForPrice ? prod.daysLeftForPrice.toString() : (prod.originalPrice ? prod.originalPrice.toString() : ''),
+      daysLeftForPrice: prod.price_validity_days != null ? String(prod.price_validity_days) : '',
       category: prod.category,
+      slug: prod.slug || '',
       mainImage: prod.images && prod.images.length > 0 ? prod.images[0] : '',
       galleryImages: prod.images && prod.images.length > 1 ? prod.images.slice(1) : [],
       variantsList: vList,
       freeDelivery: prod.freeDelivery || false,
       inStock: prod.inStock !== undefined ? prod.inStock : true,
-      stockQuantity: prod.stockQuantity || 0,
-      sku: prod.sku || 'AM-' + prod.slug.substring(0, 4).toUpperCase(),
-      barcode: prod.barcode || '7404141340',
-      weight: '5 Kg',
+      stockQuantity: prod.stock_kg != null ? prod.stock_kg : 0,
+      sku: prod.sku || '',
+      barcode: prod.barcode || '',
+      weight: prod.weight_kg != null ? String(prod.weight_kg) : '1',
       dimension: '12x12x10 Inch',
       brand: BRANDS[0],
       tags: 'fresh, organic, fruit',
-      seoTitle: prod.title + ' | Amaira Fruits',
-      seoMeta: prod.description ? prod.description.substring(0, 150) : ''
+      seoTitle: prod.meta_title || '',
+      seoMeta: prod.meta_description || ''
     });
     setActiveSubMenu('Add Product');
   };
@@ -538,7 +568,8 @@ export default function UnifiedAdminDashboard() {
       description: '',
       pricePerKg: '',
       daysLeftForPrice: '',
-      category: CATEGORIES[0],
+      category: (categories[0] && categories[0].name) || CATEGORIES[0],
+      slug: '',
       mainImage: '',
       galleryImages: [],
       variantsList: [],
@@ -547,7 +578,7 @@ export default function UnifiedAdminDashboard() {
       stockQuantity: 0,
       sku: '',
       barcode: '',
-      weight: '5 Kg',
+      weight: '1',
       dimension: '12x12x10 Inch',
       brand: BRANDS[0],
       tags: 'mango, fresh, organic',
@@ -765,7 +796,7 @@ export default function UnifiedAdminDashboard() {
     .filter(o => o.order_status?.toLowerCase() === 'delivered')
     .reduce((acc, curr) => acc + (parseFloat(curr.total) || 0), 0);
 
-  const lowStockCount = products.filter(p => !p.inStock || (p.stock_kg !== undefined && p.stock_kg <= 5)).length;
+  const lowStockCount = products.filter(p => !p.inStock || (Number(p.stock_kg) > 0 && Number(p.stock_kg) <= 5)).length;
 
   // Real Top Selling Products calculated from actual orders
   const productSalesMap = {};
@@ -925,7 +956,7 @@ export default function UnifiedAdminDashboard() {
 
           {/* Simple Tab list mapping (incomplete mockup sections hidden until backend APIs exist) */}
           {[
-            { id: 'Orders', icon: '🛒', label: 'Orders' },
+            { id: 'Orders', icon: '🛒', label: unseenOrders > 0 ? `Orders (${unseenOrders})` : 'Orders' },
             { id: 'Customers', icon: '👥', label: 'Customers' },
             { id: 'Reviews', icon: '⭐', label: 'Reviews' },
             { id: 'Coupons', icon: '🎟️', label: 'Coupons' },
@@ -1266,11 +1297,29 @@ export default function UnifiedAdminDashboard() {
                       />
                     </div>
 
+                    <div className="form-group">
+                      <label className="form-label">URL Slug</label>
+                      <input
+                        type="text" className="form-input"
+                        value={productForm.slug}
+                        onChange={e => setProductForm({ ...productForm, slug: e.target.value })}
+                        placeholder="kept unchanged unless you edit it"
+                      />
+                      <small style={{ color: 'var(--text-muted)' }}>Leave blank on create to generate from the title. Editing the title will not change an existing product URL.</small>
+                    </div>
+
                     <div className="admin-grid-2">
                       <div className="form-group">
                         <label className="form-label">Category *</label>
                         <select className="form-input" value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })}>
-                          {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                          {(categories.length > 0 ? categories : CATEGORIES.map(name => ({ name, active: true }))).map(cat => (
+                            <option key={cat._id || cat.name} value={cat.name}>
+                              {cat.name}{cat.active === false ? ' (inactive)' : ''}
+                            </option>
+                          ))}
+                          {productForm.category && !(categories.length > 0 ? categories : CATEGORIES.map(name => ({ name }))).some(cat => cat.name === productForm.category) && (
+                            <option value={productForm.category}>{productForm.category}</option>
+                          )}
                         </select>
                       </div>
                       <div className="form-group">
@@ -1298,7 +1347,7 @@ export default function UnifiedAdminDashboard() {
                         <input type="number" className="form-input" required value={productForm.pricePerKg} onChange={e => setProductForm({ ...productForm, pricePerKg: e.target.value })} placeholder="150" />
                       </div>
                       <div className="form-group">
-                        <label className="form-label">Days left for this price</label>
+                        <label className="form-label">Price validity (days)</label>
                         <input type="number" className="form-input" value={productForm.daysLeftForPrice} onChange={e => setProductForm({ ...productForm, daysLeftForPrice: e.target.value })} placeholder="e.g. 5" />
                       </div>
                     </div>
@@ -1371,13 +1420,17 @@ export default function UnifiedAdminDashboard() {
 
                     <div className="admin-grid-2">
                       <div className="form-group">
-                        <label className="form-label">Weight (Kg)</label>
-                        <input type="text" className="form-input" value={productForm.weight} onChange={e => setProductForm({ ...productForm, weight: e.target.value })} placeholder="5 Kg" />
+                        <label className="form-label">Stock quantity (kg / packs)</label>
+                        <input type="number" className="form-input" value={productForm.stockQuantity} onChange={e => setProductForm({ ...productForm, stockQuantity: e.target.value })} placeholder="0" />
                       </div>
                       <div className="form-group">
-                        <label className="form-label">Box Dimensions (Inch)</label>
-                        <input type="text" className="form-input" value={productForm.dimension} onChange={e => setProductForm({ ...productForm, dimension: e.target.value })} placeholder="12x12x10 Inch" />
+                        <label className="form-label">Weight (Kg)</label>
+                        <input type="text" className="form-input" value={productForm.weight} onChange={e => setProductForm({ ...productForm, weight: e.target.value })} placeholder="1" />
                       </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Box Dimensions (Inch)</label>
+                      <input type="text" className="form-input" value={productForm.dimension} onChange={e => setProductForm({ ...productForm, dimension: e.target.value })} placeholder="12x12x10 Inch" />
                     </div>
 
                     <div className="form-group">
@@ -1448,56 +1501,134 @@ export default function UnifiedAdminDashboard() {
               {activeMenu === 'Products' && activeSubMenu === 'Categories' && (
                 <div className="admin-grid-split">
                   <div>
-                    <h3>🗂️ Add Category Node</h3>
-                    <form onSubmit={(e) => {
+                    <h3>{editingCategoryId ? 'Edit Category' : 'Add Category'}</h3>
+                    <form onSubmit={async (e) => {
                       e.preventDefault();
                       if (!newCat.name) return;
-                      setCategories([...categories, { id: 'cat_' + Date.now(), name: newCat.name, parent: newCat.parent, slug: newCat.name.toLowerCase().replace(/ /g, '-') }]);
-                      setNewCat({ name: '', parent: 'None', slug: '', seo: '' });
-                      showModalAlert('Category added successfully!', 'Success', 'success');
+                      try {
+                        const url = editingCategoryId ? `/api/categories/${editingCategoryId}` : '/api/categories';
+                        const res = await fetch(url, {
+                          method: editingCategoryId ? 'PUT' : 'POST',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            name: newCat.name,
+                            name_bn: newCat.name_bn,
+                            slug: newCat.slug || undefined,
+                            emoji: newCat.emoji,
+                            image: newCat.image,
+                            sort_order: newCat.sort_order === '' ? undefined : Number(newCat.sort_order),
+                            active: newCat.active
+                          })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || 'Could not save category');
+                        setNewCat({ name: '', name_bn: '', slug: '', emoji: '', image: '', sort_order: '', active: true });
+                        setEditingCategoryId(null);
+                        showModalAlert(editingCategoryId ? 'Category updated' : 'Category created', 'Success', 'success');
+                        loadAllAdminData();
+                      } catch (err) {
+                        showModalAlert(err.message, 'Error', 'danger');
+                      }
                     }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.25rem' }}>
                       <div className="form-group">
-                        <label className="form-label">Category Name</label>
-                        <input type="text" className="form-input" required value={newCat.name} onChange={e => setNewCat({ ...newCat, name: e.target.value })} placeholder="e.g. Organic Mangoes" />
+                        <label className="form-label">Category Name (English / stored value)</label>
+                        <input type="text" className="form-input" required value={newCat.name} onChange={e => setNewCat({ ...newCat, name: e.target.value })} placeholder="e.g. Dried Mango (শুকনো আম)" />
                       </div>
                       <div className="form-group">
-                        <label className="form-label">Parent Category</label>
-                        <select className="form-input" value={newCat.parent} onChange={e => setNewCat({ ...newCat, parent: e.target.value })}>
-                          <option value="None">None (Root Category)</option>
-                          <option value="Fruits">Fruits</option>
-                          <option value="Imported">Imported</option>
-                          <option value="Pickles">Pickles</option>
-                        </select>
+                        <label className="form-label">Bangla Name</label>
+                        <input type="text" className="form-input" value={newCat.name_bn} onChange={e => setNewCat({ ...newCat, name_bn: e.target.value })} placeholder="e.g. শুকনো আম" />
                       </div>
                       <div className="form-group">
-                        <label className="form-label">Category SEO Description</label>
-                        <textarea className="form-input" rows="2" value={newCat.seo} onChange={e => setNewCat({ ...newCat, seo: e.target.value })} placeholder="Meta page details" />
+                        <label className="form-label">Slug</label>
+                        <input type="text" className="form-input" value={newCat.slug} onChange={e => setNewCat({ ...newCat, slug: e.target.value })} placeholder="dried-mango" />
                       </div>
-                      <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>Save Category</button>
+                      <div className="admin-grid-2">
+                        <div className="form-group">
+                          <label className="form-label">Emoji</label>
+                          <input type="text" className="form-input" value={newCat.emoji} onChange={e => setNewCat({ ...newCat, emoji: e.target.value })} placeholder="🥭" />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Sort Order</label>
+                          <input type="number" className="form-input" value={newCat.sort_order} onChange={e => setNewCat({ ...newCat, sort_order: e.target.value })} placeholder="10" />
+                        </div>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Image URL (optional)</label>
+                        <input type="text" className="form-input" value={newCat.image} onChange={e => setNewCat({ ...newCat, image: e.target.value })} placeholder="https://..." />
+                      </div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <input type="checkbox" checked={newCat.active} onChange={e => setNewCat({ ...newCat, active: e.target.checked })} />
+                        Active on storefront
+                      </label>
+                      <div style={{ display: 'flex', gap: '0.75rem' }}>
+                        <button type="submit" className="btn btn-primary">{editingCategoryId ? 'Update Category' : 'Save Category'}</button>
+                        {editingCategoryId && (
+                          <button type="button" className="btn btn-outline" onClick={() => { setEditingCategoryId(null); setNewCat({ name: '', name_bn: '', slug: '', emoji: '', image: '', sort_order: '', active: true }); }}>Cancel</button>
+                        )}
+                      </div>
                     </form>
                   </div>
 
                   <div>
-                    <h3>Active Hierarchy Tree</h3>
-                    <div style={{ border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1.5rem', marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                      <div>
-                        <strong>🍏 Fruits (Root)</strong>
-                        <div style={{ paddingLeft: '1.5rem', fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.25rem' }}>
-                          {categories.filter(c => c.parent === 'Fruits').map(c => <span key={c.id}>├─ {c.name} (/{c.slug})</span>)}
-                        </div>
-                      </div>
-                      <div>
-                        <strong>📦 Combinations (Root)</strong>
-                        <div style={{ paddingLeft: '1.5rem', fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.25rem' }}>
-                          {categories.filter(c => c.parent === 'Gift Boxes').map(c => <span key={c.id}>├─ {c.name} (/{c.slug})</span>)}
-                        </div>
-                      </div>
-                      <div>
-                        <strong>🌍 Other Categories</strong>
-                        <div style={{ paddingLeft: '1.5rem', fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.25rem' }}>
-                          {categories.filter(c => c.parent === 'None' || c.parent === 'Imported' || c.parent === 'Pickles').map(c => <span key={c.id}>├─ {c.name} (/{c.slug})</span>)}
-                        </div>
-                      </div>
+                    <h3>Store Categories</h3>
+                    <div className="admin-table-container" style={{ marginTop: '1.25rem', overflowX: 'auto' }}>
+                      <table className="admin-table">
+                        <thead>
+                          <tr>
+                            <th>Order</th>
+                            <th>Name</th>
+                            <th>Slug</th>
+                            <th>Products</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {categories.map((cat, index) => (
+                            <tr key={cat._id || cat.id}>
+                              <td>
+                                <button className="btn btn-outline" style={{ padding: '0.2rem 0.45rem', marginRight: '0.25rem' }} disabled={index === 0} onClick={async () => {
+                                  const next = [...categories];
+                                  [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                                  await fetch('/api/categories/reorder', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: next.map((c, i) => ({ id: c._id, sort_order: (i + 1) * 10 })) }) });
+                                  loadAllAdminData();
+                                }}>↑</button>
+                                <button className="btn btn-outline" style={{ padding: '0.2rem 0.45rem' }} disabled={index === categories.length - 1} onClick={async () => {
+                                  const next = [...categories];
+                                  [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                                  await fetch('/api/categories/reorder', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: next.map((c, i) => ({ id: c._id, sort_order: (i + 1) * 10 })) }) });
+                                  loadAllAdminData();
+                                }}>↓</button>
+                              </td>
+                              <td><strong>{cat.emoji ? `${cat.emoji} ` : ''}{cat.name}</strong><div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cat.name_bn}</div></td>
+                              <td>{cat.slug}</td>
+                              <td>{cat.productCount || 0}</td>
+                              <td>{cat.active === false ? 'Inactive' : 'Active'}</td>
+                              <td>
+                                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                  <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={() => {
+                                    setEditingCategoryId(cat._id);
+                                    setNewCat({ name: cat.name || '', name_bn: cat.name_bn || '', slug: cat.slug || '', emoji: cat.emoji || '', image: cat.image || '', sort_order: cat.sort_order ?? '', active: cat.active !== false });
+                                  }}>Edit</button>
+                                  <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={async () => {
+                                    await fetch(`/api/categories/${cat._id}/active`, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: cat.active === false }) });
+                                    loadAllAdminData();
+                                  }}>{cat.active === false ? 'Activate' : 'Deactivate'}</button>
+                                  <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={() => {
+                                    showModalConfirm(`Delete category "${cat.name}"?`, async () => {
+                                      const res = await fetch(`/api/categories/${cat._id}`, { method: 'DELETE', credentials: 'include' });
+                                      const data = await res.json();
+                                      if (!res.ok) showModalAlert(data.message || 'Delete failed', 'Error', 'danger');
+                                      else { showModalAlert('Category deleted', 'Success', 'success'); loadAllAdminData(); }
+                                    }, 'Delete Category', 'danger');
+                                  }}>Delete</button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 </div>
@@ -1601,7 +1732,7 @@ export default function UnifiedAdminDashboard() {
                         onClick={() => setOrderTab('Successful')}
                         style={{ cursor: 'pointer', margin: 0, color: orderTab === 'Successful' ? 'var(--primary)' : 'var(--text-muted)', borderBottom: orderTab === 'Successful' ? '3px solid var(--primary)' : 'none', paddingBottom: '0.5rem' }}
                       >
-                        🛒 Orders ({orders.length})
+                        🛒 Orders ({orders.length}){unseenOrders > 0 ? ` · ${unseenOrders} new` : ''}
                       </h3>
                       <h3 
                         onClick={() => setOrderTab('Abandoned')}
@@ -1610,6 +1741,26 @@ export default function UnifiedAdminDashboard() {
                         ⚠️ Abandoned Carts ({abandonedCarts.length})
                       </h3>
                     </div>
+                    <button
+                      className="btn btn-outline"
+                      style={{ fontSize: '0.8rem', padding: '0.4rem 0.8rem' }}
+                      onClick={async () => {
+                        const res = await fetch('/api/orders/admin/export.csv', { credentials: 'include' });
+                        if (!res.ok) {
+                          showModalAlert('Could not export orders', 'Error', 'danger');
+                          return;
+                        }
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `amaira-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      Export Orders CSV
+                    </button>
                   </div>
 
                   {orderTab === 'Successful' && (
@@ -1698,6 +1849,7 @@ export default function UnifiedAdminDashboard() {
                                 <option value="shipped">Shipped</option>
                                 <option value="delivered">Delivered</option>
                                 <option value="cancelled">Cancelled</option>
+                                <option value="returned">Returned</option>
                               </select>
                               {o.courier_info?.tracking_code ? (
                                 <div style={{ fontSize: '0.72rem', color: '#0369a1' }}>
@@ -2299,31 +2451,13 @@ export default function UnifiedAdminDashboard() {
               {/* 16. REPORTS & ANALYTICS TAB */}
               {/* =============================================================== */}
               {activeMenu === 'Reports' && (() => {
-                const monthlyMap = {};
-                orders.forEach(o => {
-                  const dt = new Date(o.created_at || o.createdAt || Date.now());
-                  const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-                  const label = dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-                  if (!monthlyMap[key]) {
-                    monthlyMap[key] = { key, label, totalOrders: 0, deliveredOrders: 0, revenue: 0 };
-                  }
-                  monthlyMap[key].totalOrders += 1;
-                  if (o.order_status === 'delivered') {
-                    monthlyMap[key].deliveredOrders += 1;
-                    monthlyMap[key].revenue += Number(o.total) || 0;
-                  }
-                });
-                const monthlyRows = Object.values(monthlyMap).sort((a, b) => b.key.localeCompare(a.key));
+                const totals = reports?.totals || {};
+                const monthlyRows = reports?.monthly || [];
+                const dailyRows = reports?.daily || [];
 
                 const exportReportsCsv = () => {
-                  const headers = ['Month', 'Total Orders', 'Delivered Orders', 'Delivered Revenue (BDT)', 'Fulfillment Rate (%)'];
-                  const rows = monthlyRows.map(r => [
-                    r.label,
-                    r.totalOrders,
-                    r.deliveredOrders,
-                    r.revenue,
-                    r.totalOrders > 0 ? Math.round((r.deliveredOrders / r.totalOrders) * 100) : 0
-                  ]);
+                  const headers = ['Month', 'Valid Orders', 'Delivered Orders', 'Sales (BDT)', 'Delivered Revenue (BDT)'];
+                  const rows = monthlyRows.map(r => [r.month, r.orders, r.delivered, r.sales, r.deliveredRevenue]);
                   const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
                   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
                   const url = URL.createObjectURL(blob);
@@ -2337,32 +2471,75 @@ export default function UnifiedAdminDashboard() {
                 return (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                      <h3 style={{ margin: 0 }}>📈 Financial Sales &amp; Audit Report</h3>
-                      <button onClick={exportReportsCsv} className="btn btn-outline" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
-                        ⬇️ Export CSV
-                      </button>
+                      <h3 style={{ margin: 0 }}>Financial Sales &amp; Audit Report</h3>
+                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <button onClick={exportReportsCsv} className="btn btn-outline" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
+                          Export Monthly CSV
+                        </button>
+                        <button
+                          className="btn btn-outline"
+                          style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}
+                          onClick={async () => {
+                            const res = await fetch('/api/orders/admin/export.csv', { credentials: 'include' });
+                            const blob = await res.blob();
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `amaira-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          Export Orders CSV
+                        </button>
+                      </div>
                     </div>
-                    <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
+                    <div className="admin-grid-4" style={{ marginTop: '1.25rem' }}>
+                      <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Valid sales</div><strong>৳ {Number(totals.grossSales || 0).toLocaleString()}</strong></div>
+                      <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Delivered revenue</div><strong>৳ {Number(totals.deliveredRevenue || 0).toLocaleString()}</strong></div>
+                      <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Collected COD</div><strong>৳ {Number(totals.collectedCod || 0).toLocaleString()}</strong></div>
+                      <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '0.75rem' }}><div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Pending COD</div><strong>৳ {Number(totals.pendingCod || 0).toLocaleString()}</strong></div>
+                    </div>
+                    <p style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                      Cancelled and returned orders are excluded from sales totals. Valid orders: {totals.validOrders || 0}. Paid online: ৳ {Number(totals.paidOnline || 0).toLocaleString()}.
+                    </p>
+                    <h4 style={{ marginTop: '1.5rem' }}>Daily sales</h4>
+                    <div className="admin-table-container" style={{ marginTop: '0.75rem' }}>
+                      <table className="admin-table">
+                        <thead>
+                          <tr><th>Date</th><th>Orders</th><th>Sales</th><th>Delivered</th></tr>
+                        </thead>
+                        <tbody>
+                          {dailyRows.length === 0 ? (
+                            <tr><td colSpan="4" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No orders recorded yet.</td></tr>
+                          ) : dailyRows.map(row => (
+                            <tr key={row.date}><td>{row.date}</td><td>{row.orders}</td><td>৳ {Number(row.sales || 0).toLocaleString()}</td><td>{row.delivered}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <h4 style={{ marginTop: '1.5rem' }}>Monthly sales</h4>
+                    <div className="admin-table-container" style={{ marginTop: '0.75rem' }}>
                       <table className="admin-table">
                         <thead>
                           <tr>
                             <th>Reporting Month</th>
-                            <th>Total Orders</th>
+                            <th>Valid Orders</th>
                             <th>Delivered</th>
-                            <th>Revenue Generated</th>
-                            <th>Fulfillment Rate</th>
+                            <th>Sales</th>
+                            <th>Delivered Revenue</th>
                           </tr>
                         </thead>
                         <tbody>
                           {monthlyRows.length === 0 ? (
                             <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No orders recorded yet.</td></tr>
                           ) : monthlyRows.map(row => (
-                            <tr key={row.key}>
-                              <td><strong>{row.label}</strong></td>
-                              <td>{row.totalOrders} Orders</td>
-                              <td>{row.deliveredOrders}</td>
-                              <td><strong>৳ {row.revenue.toLocaleString()}</strong></td>
-                              <td>{row.totalOrders > 0 ? Math.round((row.deliveredOrders / row.totalOrders) * 100) : 0}%</td>
+                            <tr key={row.month}>
+                              <td><strong>{row.month}</strong></td>
+                              <td>{row.orders}</td>
+                              <td>{row.delivered}</td>
+                              <td><strong>৳ {Number(row.sales || 0).toLocaleString()}</strong></td>
+                              <td>৳ {Number(row.deliveredRevenue || 0).toLocaleString()}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2889,8 +3066,14 @@ export default function UnifiedAdminDashboard() {
                   <div style={{ width: '50%', marginLeft: '50%', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>Subtotal:</span>
-                      <span>৳{selectedOrder.total - selectedOrder.delivery_charge}</span>
+                      <span>৳{selectedOrder.subtotal ?? (selectedOrder.total - selectedOrder.delivery_charge + (selectedOrder.discount_amount || 0))}</span>
                     </div>
+                    {(selectedOrder.discount_amount || 0) > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Discount{selectedOrder.coupon_code ? ` (${selectedOrder.coupon_code})` : ''}:</span>
+                        <span>- ৳{selectedOrder.discount_amount}</span>
+                      </div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>Delivery Tariff:</span>
                       <span>৳{selectedOrder.delivery_charge}</span>
@@ -2898,6 +3081,10 @@ export default function UnifiedAdminDashboard() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid var(--primary)', paddingTop: '0.5rem', fontWeight: 'bold', fontSize: '0.95rem' }}>
                       <span>Grand Total:</span>
                       <span>৳{selectedOrder.total}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Payment:</span>
+                      <span>{selectedOrder.payment_method} / {selectedOrder.payment_status}</span>
                     </div>
                   </div>
                 </div>

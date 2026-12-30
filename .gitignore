@@ -1,2 +1,7 @@
 Server/.env
+Server/.env.*
 Dashboard_UI/.env.local
+Dashboard_UI/.env*
+.env
+.env.*
+

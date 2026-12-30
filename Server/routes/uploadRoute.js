@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const axios = require('axios');
 const FormData = require('form-data');
-const { protect } = require('../middleware/auth');
+const { protectAdmin } = require('../middleware/auth');
 
 // Multer configuration: store in memory buffer
 const storage = multer.memoryStorage();
@@ -22,7 +22,7 @@ const upload = multer({
 // @desc    Upload image to imgbb
 // @route   POST /api/upload
 // @access  Private (Admin)
-router.post('/', protect, upload.single('image'), async (req, res) => {
+router.post('/', protectAdmin, upload.single('image'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No image file uploaded' });

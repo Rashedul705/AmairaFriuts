@@ -1,7 +1,10 @@
-export const metadata = {
-  title: 'Terms & Conditions | Amaira Fruits',
+import { pageMetadata } from '@/lib/metadata';
+
+export const metadata = pageMetadata({
+  title: 'Terms & Conditions',
   description: 'Terms and conditions for ordering fresh seasonal fruits from Amaira Fruits in Bangladesh.',
-};
+  path: '/terms-and-conditions',
+});
 
 export default function TermsAndConditionsPage() {
   return (

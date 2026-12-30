@@ -1,10 +1,21 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 export default function Footer() {
   const pathname = usePathname();
   const currentYear = new Date().getFullYear();
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    fetch('/api/categories')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCategories(data);
+      })
+      .catch(() => {});
+  }, []);
 
   if (pathname && pathname.startsWith('/admin')) {
     return null;
@@ -27,6 +38,11 @@ export default function Footer() {
             <ul className="footer-links">
               <li><a href="/">Home</a></li>
               <li><a href="/shop">Fruits Shop</a></li>
+              {categories.map((category) => (
+                <li key={category.slug || category.name}>
+                  <a href={`/shop?category=${encodeURIComponent(category.name)}`}>{category.name}</a>
+                </li>
+              ))}
               <li><a href="/gift">Corporate Gifts</a></li>
               <li><a href="/about">About Us</a></li>
               <li><a href="/track">Track Order</a></li>

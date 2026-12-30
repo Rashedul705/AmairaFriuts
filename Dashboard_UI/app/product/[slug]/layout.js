@@ -24,7 +24,8 @@ export async function generateMetadata({ params }) {
 
   const firstVariant = product.variants && product.variants.length > 0 ? product.variants[0] : null;
   const price = firstVariant ? firstVariant.price : (product.pricePerKg || product.price_per_kg || product.basePrice || 0);
-  const title = product.meta_title || `${product.title} — ৳${price}`;
+  const rawTitle = product.meta_title || `${product.title} — ৳${price}`;
+  const title = String(rawTitle).replace(/\s*\|\s*Amaira Fruits\s*$/i, '');
   const description = product.meta_description || (product.description ? product.description.slice(0, 155) : `Order fresh ${product.title} online from Amaira Fruits with fast delivery across Bangladesh.`);
   const image = product.images && product.images.length > 0 ? product.images[0] : `${SITE_URL}/assets/hero-orchard.jpg`;
   const url = `${SITE_URL}/product/${product.slug}`;

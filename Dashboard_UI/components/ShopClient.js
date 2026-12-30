@@ -1,32 +1,42 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
 
-const CATEGORIES = [
-  "All Products",
-  "Combo Package",
-  "Mango (আম)",
-  "Dates (খেজুর)",
-  "Pickle (আচার)"
-];
-
-export default function ShopClient({ initialProducts = [] }) {
+export default function ShopClient({ initialProducts = [], initialCategories = [] }) {
   const [products] = useState(initialProducts);
+  const [categories, setCategories] = useState(initialCategories);
   const [filteredProducts, setFilteredProducts] = useState(initialProducts);
-  const [activeCategory, setActiveCategory] = useState("All Products");
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'All Products');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (categories.length > 0) return;
+    fetch('/api/categories')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setCategories(data);
+      })
+      .catch(() => {});
+  }, [categories.length]);
+
+  const categoryTabs = useMemo(() => {
+    const names = categories.map((c) => c.name).filter(Boolean);
+    return ['All Products', ...names];
+  }, [categories]);
 
   useEffect(() => {
     let filtered = [...products];
 
-    if (activeCategory !== "All Products") {
-      filtered = filtered.filter(p => (p.category || '').toLowerCase() === activeCategory.toLowerCase());
+    if (activeCategory !== 'All Products') {
+      filtered = filtered.filter((p) => (p.category || '').toLowerCase() === activeCategory.toLowerCase());
     }
 
-    if (searchQuery.trim() !== "") {
+    if (searchQuery.trim() !== '') {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(p =>
+      filtered = filtered.filter((p) =>
         (p.title || '').toLowerCase().includes(query) ||
         (p.description && p.description.toLowerCase().includes(query)) ||
         (p.category && p.category.toLowerCase().includes(query))
@@ -76,7 +86,7 @@ export default function ShopClient({ initialProducts = [] }) {
         </div>
 
         <div className="category-pills">
-          {CATEGORIES.map((category) => (
+          {categoryTabs.map((category) => (
             <button
               key={category}
               onClick={() => setActiveCategory(category)}

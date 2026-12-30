@@ -3,7 +3,7 @@ const router = express.Router();
 const Admin = require('../models/Admin');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { protect } = require('../middleware/auth');
+const { protectAdmin } = require('../middleware/auth');
 
 // Simple in-memory login rate limiter (max 5 attempts per 15 mins per IP)
 const loginAttempts = new Map();
@@ -134,7 +134,7 @@ router.post('/logout', (req, res) => {
 // @desc    Change admin password
 // @route   POST /api/admin/change-password
 // @access  Private (Admin)
-router.post('/change-password', protect, async (req, res) => {
+router.post('/change-password', protectAdmin, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) {
@@ -167,7 +167,7 @@ router.post('/change-password', protect, async (req, res) => {
 // @desc    Verify active admin token
 // @route   GET /api/admin/verify
 // @access  Private (Admin)
-router.get('/verify', protect, async (req, res) => {
+router.get('/verify', protectAdmin, async (req, res) => {
   try {
     res.json({ valid: true, username: req.adminEmail });
   } catch (error) {
@@ -178,7 +178,7 @@ router.get('/verify', protect, async (req, res) => {
 // @desc    Get all customers details
 // @route   GET /api/admin/customers
 // @access  Private (Admin)
-router.get('/customers', protect, async (req, res) => {
+router.get('/customers', protectAdmin, async (req, res) => {
   try {
     const UserDetail = require('../models/UserDetail');
     const customers = await UserDetail.find({}).populate('wishlist', 'title basePrice images slug');
@@ -191,7 +191,7 @@ router.get('/customers', protect, async (req, res) => {
 // @desc    Update customer profile details (block/unblock, edit points, edit notes)
 // @route   PATCH /api/admin/customers/:id
 // @access  Private (Admin)
-router.patch('/customers/:id', protect, async (req, res) => {
+router.patch('/customers/:id', protectAdmin, async (req, res) => {
   try {
     const UserDetail = require('../models/UserDetail');
     const { isBlocked, loyaltyPoints, notes } = req.body;
@@ -213,7 +213,7 @@ router.patch('/customers/:id', protect, async (req, res) => {
 // @desc    Get all support tickets
 // @route   GET /api/admin/tickets
 // @access  Private (Admin)
-router.get('/tickets', protect, async (req, res) => {
+router.get('/tickets', protectAdmin, async (req, res) => {
   try {
     const UserDetail = require('../models/UserDetail');
     const users = await UserDetail.find({}, 'customerUID phone tickets');
@@ -247,7 +247,7 @@ router.get('/tickets', protect, async (req, res) => {
 // @desc    Update a support ticket status or add a reply
 // @route   PATCH /api/admin/tickets/:userId/:ticketId
 // @access  Private (Admin)
-router.patch('/tickets/:userId/:ticketId', protect, async (req, res) => {
+router.patch('/tickets/:userId/:ticketId', protectAdmin, async (req, res) => {
   try {
     const UserDetail = require('../models/UserDetail');
     const { status, reply } = req.body;

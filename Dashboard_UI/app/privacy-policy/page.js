@@ -1,7 +1,10 @@
-export const metadata = {
-  title: 'Privacy Policy | Amaira Fruits',
+import { pageMetadata } from '@/lib/metadata';
+
+export const metadata = pageMetadata({
+  title: 'Privacy Policy',
   description: 'Learn how Amaira Fruits collects, uses, and protects your personal information when you order fresh orchard fruits in Bangladesh.',
-};
+  path: '/privacy-policy',
+});
 
 export default function PrivacyPolicyPage() {
   return (

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-const STATUS_STEPS = ['Pending', 'Confirmed', 'Shipped', 'Delivered'];
+const STATUS_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
 
 export default function TrackOrder() {
   const [query, setQuery] = useState('');
@@ -130,7 +130,7 @@ export default function TrackOrder() {
                           position: 'absolute', 
                           top: '50%', 
                           left: '5%', 
-                          width: `${currentStep * 30}%`, 
+                          width: `${Math.max(0, currentStep) * 22.5}%`, 
                           height: '4px', 
                           backgroundColor: 'var(--primary)', 
                           zIndex: 2, 
@@ -204,28 +204,38 @@ export default function TrackOrder() {
                           <div key={idx} style={{ marginBottom: '0.5rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                               <span>{item.product_name} {item.variant_name && <span style={{ color: 'var(--text-muted)' }}>({item.variant_name})</span>}</span>
-                              <strong>{item.quantity_kg}</strong>
+                              <strong>x{item.quantity_kg}</strong>
                             </div>
                           </div>
                         ))}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
+                        <span>Subtotal:</span>
+                        <strong>৳ {order.subtotal || 0}</strong>
+                      </div>
+                      {(order.discount_amount || 0) > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
+                          <span>Discount:</span>
+                          <strong>- ৳ {order.discount_amount}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
                         <span>Shipping Fee:</span>
                         <strong>৳ {order.delivery_charge || 0}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.75rem 0', color: 'var(--primary)', fontSize: '1.1rem' }}>
-                        <span>Total Paid:</span>
+                        <span>Total:</span>
                         <strong>৳ {order.total || 0}</strong>
                       </div>
                     </div>
 
                     {/* Customer */}
                     <div>
-                      <h4 style={{ marginBottom: '0.75rem' }}>Delivery Address</h4>
+                      <h4 style={{ marginBottom: '0.75rem' }}>Delivery</h4>
                       <p style={{ marginBottom: '0.5rem' }}><strong>Customer Name:</strong> {order.customer_snapshot?.name || 'N/A'}</p>
-                      <p style={{ marginBottom: '0.5rem' }}><strong>Phone Number:</strong> {order.customer_snapshot?.phone || 'N/A'}</p>
+                      <p style={{ marginBottom: '0.5rem' }}><strong>District:</strong> {order.customer_snapshot?.district || 'N/A'}</p>
                       <p style={{ color: 'var(--text-muted)' }}>
-                        <strong>Full Address:</strong> {order.customer_snapshot?.address || 'N/A'}
+                        Payment: {order.payment_method || 'COD'} · {order.payment_status || 'pending'}
                       </p>
                     </div>
 

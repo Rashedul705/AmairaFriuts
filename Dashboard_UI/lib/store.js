@@ -87,14 +87,15 @@ export function deliveryCopy(shipping) {
 export async function fetchStoreSettings() {
   try {
     const res = await fetch('/api/settings', { cache: 'no-store' });
-    if (!res.ok) return { shipping: DEFAULT_SHIPPING, payment: DEFAULT_PAYMENT };
+    if (!res.ok) return { shipping: DEFAULT_SHIPPING, payment: DEFAULT_PAYMENT, store: null };
     const data = await res.json();
     return {
       shipping: { ...DEFAULT_SHIPPING, ...(data.shipping || {}) },
       payment: { ...DEFAULT_PAYMENT, ...(data.payment || {}) },
+      store: data.store || null,
     };
   } catch {
-    return { shipping: DEFAULT_SHIPPING, payment: DEFAULT_PAYMENT };
+    return { shipping: DEFAULT_SHIPPING, payment: DEFAULT_PAYMENT, store: null };
   }
 }
 

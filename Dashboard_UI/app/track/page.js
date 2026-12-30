@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDhakaDateTime, paymentMethodLabel, paymentStatusLabel } from '@/lib/orderDisplay';
 
 const STATUS_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
 
@@ -107,7 +108,7 @@ export default function TrackOrder() {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Date Placed</span>
-                      <div style={{ fontWeight: '600' }}>{new Date(order.created_at || order.createdAt).toLocaleDateString('en-GB')}</div>
+                      <div style={{ fontWeight: '600' }}>{formatDhakaDateTime(order.created_at || order.createdAt)}</div>
                     </div>
                   </div>
 
@@ -235,7 +236,7 @@ export default function TrackOrder() {
                       <p style={{ marginBottom: '0.5rem' }}><strong>Customer Name:</strong> {order.customer_snapshot?.name || 'N/A'}</p>
                       <p style={{ marginBottom: '0.5rem' }}><strong>District:</strong> {order.customer_snapshot?.district || 'N/A'}</p>
                       <p style={{ color: 'var(--text-muted)' }}>
-                        Payment: {order.payment_method || 'COD'} · {order.payment_status || 'pending'}
+                        Payment: {paymentMethodLabel(order.payment_method)} · {paymentStatusLabel(order.payment_status)}
                       </p>
                     </div>
 

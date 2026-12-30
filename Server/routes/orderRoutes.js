@@ -519,10 +519,16 @@ router.get('/admin/reports', protectAdmin, async (req, res) => {
     let grossSales = 0;
     let deliveredRevenue = 0;
 
+    const dhakaDateKey = (value) => new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(value || Date.now()));
+
     validOrders.forEach((order) => {
-      const dt = new Date(order.created_at || Date.now());
-      const dayKey = dt.toISOString().slice(0, 10);
-      const monthKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const dayKey = dhakaDateKey(order.created_at || Date.now());
+      const monthKey = dayKey.slice(0, 7);
       if (!dailyMap[dayKey]) dailyMap[dayKey] = { date: dayKey, orders: 0, sales: 0, delivered: 0 };
       if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { month: monthKey, orders: 0, sales: 0, delivered: 0, deliveredRevenue: 0 };
 

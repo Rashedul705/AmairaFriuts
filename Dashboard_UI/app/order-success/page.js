@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState, Suspense } from 'react';
+import { paymentMethodLabel, paymentStatusLabel, orderStatusLabel } from '@/lib/orderDisplay';
 
 const STATUS_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 
@@ -141,7 +142,7 @@ function OrderSuccessContent() {
               {/* Timeline Stepper */}
               {order.order_status !== 'cancelled' ? (
                 <div style={{ position: 'relative', marginBottom: '2.5rem', padding: '0 1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
+                  <div className="order-status-steps">
                     
                     {/* Connecting Line */}
                     <div style={{ 
@@ -170,13 +171,7 @@ function OrderSuccessContent() {
                     {STATUS_STEPS.map((step, idx) => {
                       const isActive = idx <= getStatusStepIndex(order.order_status);
                       return (
-                        <div key={step} style={{ 
-                          zIndex: 3, 
-                          display: 'flex', 
-                          flexDirection: 'column', 
-                          alignItems: 'center',
-                          width: '25%' 
-                        }}>
+                        <div key={step} className="order-status-step">
                           <div style={{ 
                             width: '2.5rem', 
                             height: '2.5rem', 
@@ -192,20 +187,16 @@ function OrderSuccessContent() {
                           }}>
                             {isActive ? '✓' : idx + 1}
                           </div>
-                          <span style={{ 
-                            fontSize: '0.8rem', 
-                            fontWeight: '600', 
-                            marginTop: '0.5rem',
-                            color: isActive ? 'var(--primary)' : 'var(--text-muted)',
-                            textAlign: 'center',
-                            textTransform: 'capitalize'
-                          }}>
-                            {step}
+                          <span style={{ color: isActive ? 'var(--primary)' : 'var(--text-muted)' }}>
+                            {orderStatusLabel(step)}
                           </span>
                         </div>
                       );
                     })}
                   </div>
+                  <p className="order-status-current" style={{ textAlign: 'center', margin: '0.75rem 0 0', fontWeight: 700, color: 'var(--primary)' }}>
+                    {orderStatusLabel(order.order_status)}
+                  </p>
                 </div>
               ) : (
                 <div style={{ 
@@ -222,16 +213,16 @@ function OrderSuccessContent() {
             <div style={{ marginTop: '1.5rem', fontSize: '0.95rem' }}>
               <h3 style={{ marginBottom: '0.75rem' }}>Order summary</h3>
               {(order.items || []).map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                <div key={idx} className="order-success-line">
                   <span>{item.product_name} ({item.variant_name}) x{item.quantity_kg}</span>
                   <span>৳ {item.subtotal}</span>
                 </div>
               ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.75rem' }}><span>Subtotal</span><span>৳ {order.subtotal}</span></div>
-              {(order.discount_amount || 0) > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Discount</span><span>- ৳ {order.discount_amount}</span></div>}
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Delivery</span><span>৳ {order.delivery_charge}</span></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', marginTop: '0.5rem' }}><span>Total</span><span>৳ {order.total}</span></div>
-              <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>Payment: {order.payment_method} · {order.payment_status}</p>
+              <div className="order-success-line" style={{ marginTop: '0.75rem' }}><span>Subtotal</span><span>৳ {order.subtotal}</span></div>
+              {(order.discount_amount || 0) > 0 && <div className="order-success-line"><span>Discount</span><span>- ৳ {order.discount_amount}</span></div>}
+              <div className="order-success-line"><span>Delivery</span><span>৳ {order.delivery_charge}</span></div>
+              <div className="order-success-line" style={{ fontWeight: 'bold', marginTop: '0.5rem' }}><span>Total</span><span>৳ {order.total}</span></div>
+              <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>Payment: {paymentMethodLabel(order.payment_method)} · {paymentStatusLabel(order.payment_status)}</p>
             </div>
           )}
 

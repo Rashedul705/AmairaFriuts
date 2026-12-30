@@ -6,6 +6,7 @@ import N8nChat from "@/components/N8nChat";
 import { CartProvider } from "@/context/CartContext";
 import { GoogleTagManager } from '@next/third-parties/google';
 import GTMDebugPanel from "@/components/GTMDebugPanel";
+import GtmGuards from "@/components/GtmGuards";
 import ProgressBarProvider from "@/components/ProgressBarProvider";
 
 import GTMPageView from "@/components/GTMPageView";
@@ -43,9 +44,6 @@ export const metadata = {
   },
   description: "Amaira Fruits is an Agritech fresh fruit chain delivering chemical-free, orchard-fresh mangoes and seasonal fruits directly from North Bengal to your doorstep in Bangladesh.",
   keywords: "fruits, fresh fruits, organic fruits, mango, bd fruits, online fruits shop, dhaka delivery, rajshahi mango, chapainawabganj mango",
-  alternates: {
-    canonical: SITE_URL,
-  },
   openGraph: {
     type: 'website',
     locale: 'en_BD',
@@ -118,6 +116,7 @@ export default function RootLayout({ children }) {
             💬
           </a>
           <GTMDebugPanel />
+          <GtmGuards />
         </CartProvider>
         </ProgressBarProvider>
       </body>

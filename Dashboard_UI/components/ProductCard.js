@@ -88,24 +88,6 @@ export default function ProductCard({ product }) {
               setIsProcessing(true);
               
               addToCart(product);
-              
-              window.dataLayer = window.dataLayer || [];
-              window.dataLayer.push({ ecommerce: null });
-              window.dataLayer.push({
-                event: 'add_to_cart',
-                ecommerce: {
-                  currency: 'BDT',
-                  value: displayPrice,
-                  items: [{
-                    item_id: product._id || product.slug,
-                    item_name: product.title,
-                    item_category: product.category,
-                    price: displayPrice,
-                    quantity: 1
-                  }]
-                }
-              });
-              
               setTimeout(() => setIsProcessing(false), 500);
             }}
             className={`btn ${product.inStock ? 'btn-outline' : ''}`} 
@@ -122,24 +104,6 @@ export default function ProductCard({ product }) {
               setIsProcessing(true);
               
               addToCart(product);
-
-              window.dataLayer = window.dataLayer || [];
-              window.dataLayer.push({ ecommerce: null });
-              window.dataLayer.push({
-                event: 'add_to_cart',
-                ecommerce: {
-                  currency: 'BDT',
-                  value: displayPrice,
-                  items: [{
-                    item_id: product._id || product.slug,
-                    item_name: product.title,
-                    item_category: product.category,
-                    price: displayPrice,
-                    quantity: 1
-                  }]
-                }
-              });
-
               window.location.href = '/checkout';
             }} 
             className="btn btn-primary" 

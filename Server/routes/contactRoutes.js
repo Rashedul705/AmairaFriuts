@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Contact = require('../models/Contact');
-const { protect } = require('../middleware/auth');
+const { protectAdmin } = require('../middleware/auth');
 
 router.post('/', async (req, res) => {
   try {
@@ -26,7 +26,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.get('/', protect, async (req, res) => {
+router.get('/', protectAdmin, async (req, res) => {
   try {
     const contacts = await Contact.find().sort({ createdAt: -1 });
     res.json(contacts);
@@ -36,7 +36,7 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
-router.patch('/:id', protect, async (req, res) => {
+router.patch('/:id', protectAdmin, async (req, res) => {
   try {
     const { status } = req.body;
     const contact = await Contact.findById(req.params.id);

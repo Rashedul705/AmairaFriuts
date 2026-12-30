@@ -3,17 +3,29 @@ import Image from 'next/image';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = {
+  alternates: { canonical: 'https://amairafruits.com' },
+};
+
 export default async function Home() {
   let products = [];
+  let categories = [];
   
   try {
     const apiUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-    const res = await fetch(`${apiUrl}/api/products`, { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
+    const [prodRes, catRes] = await Promise.all([
+      fetch(`${apiUrl}/api/products`, { cache: 'no-store' }),
+      fetch(`${apiUrl}/api/categories`, { cache: 'no-store' }),
+    ]);
+    if (prodRes.ok) {
+      const data = await prodRes.json();
       if (data && data.length > 0) {
         products = data;
       }
+    }
+    if (catRes.ok) {
+      const data = await catRes.json();
+      if (Array.isArray(data)) categories = data;
     }
   } catch (error) {
     console.error("Failed fetching products:", error);
@@ -53,7 +65,7 @@ export default async function Home() {
       </section>
 
       {/* Interactive Products Section */}
-      <HomeProductSection initialProducts={products} />
+      <HomeProductSection initialProducts={products} initialCategories={categories} />
 
       {/* Why Choose Us - Floating numbers layout */}
       <section style={{ backgroundColor: 'var(--bg-card)', padding: '6rem 0', borderTop: '1px solid var(--border-color)', borderBottom: '1px solid var(--border-color)' }}>
@@ -197,8 +209,8 @@ export default async function Home() {
               <a href="tel:01740414134" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', padding: '0.65rem 1.25rem' }}>
                 📞 01740414134
               </a>
-              <a href="mailto:hello@premiumfruits.com" className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', padding: '0.65rem 1.25rem' }}>
-                ✉️ hello@premiumfruits.com
+              <a href="mailto:sales@amairafruits.com" className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', padding: '0.65rem 1.25rem' }}>
+                ✉️ sales@amairafruits.com
               </a>
             </div>
           </div>

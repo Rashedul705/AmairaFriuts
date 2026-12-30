@@ -401,6 +401,55 @@ h3 { font-size: 1.6rem; }
   border-color: var(--primary);
 }
 
+.category-pills {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.5rem 0 1.5rem;
+  scrollbar-width: none;
+}
+
+.category-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  flex: 0 0 auto;
+  padding: 0.65rem 1.15rem;
+  background-color: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 2rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-main);
+}
+
+.pill:hover, .pill.active {
+  background-color: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.checkout-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 767px) {
+  .checkout-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .cart-item {
+    grid-template-columns: 72px 1fr;
+  }
+  .cart-item-price {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}
+
 /* Product Card Elements */
 .product-img-wrapper {
   position: relative;

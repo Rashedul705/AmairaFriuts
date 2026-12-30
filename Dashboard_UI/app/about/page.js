@@ -1,7 +1,10 @@
-export const metadata = {
-  title: 'About Us | Amaira Fruits',
+import { pageMetadata } from '@/lib/metadata';
+
+export const metadata = pageMetadata({
+  title: 'About Us',
   description: 'Learn about Amaira Fruits — bringing chemical-free, orchard-fresh mangoes and seasonal fruits directly from North Bengal to your doorstep.',
-};
+  path: '/about',
+});
 
 export default function About() {
   return (

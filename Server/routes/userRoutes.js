@@ -1,20 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const UserDetail = require('../models/UserDetail');
-const { protect } = require('../middleware/auth');
+const { protectCustomer } = require('../middleware/auth');
 
 // @desc    Get or initialize user profile details
 // @route   GET /api/user/profile
 // @access  Private
-router.get('/profile', protect, async (req, res) => {
+router.get('/profile', protectCustomer, async (req, res) => {
   try {
-    let profile = await UserDetail.findOne({ customerUID: req.adminId })
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID })
       .populate('wishlist', 'title images slug basePrice originalPrice category inStock');
     
     if (!profile) {
       // Create default profile for new user
       profile = new UserDetail({
-        customerUID: req.adminId,
+        customerUID: req.customerUID,
         // Populate standard initial welcome notification
         notifications: [{
           id: 'welcome_' + Date.now(),
@@ -35,13 +35,13 @@ router.get('/profile', protect, async (req, res) => {
 // @desc    Update basic user profile details
 // @route   POST /api/user/profile
 // @access  Private
-router.post('/profile', protect, async (req, res) => {
+router.post('/profile', protectCustomer, async (req, res) => {
   try {
     const { dob, gender, phone, avatar } = req.body;
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
 
     if (!profile) {
-      profile = new UserDetail({ customerUID: req.adminId });
+      profile = new UserDetail({ customerUID: req.customerUID });
     }
 
     if (dob !== undefined) profile.dob = dob;
@@ -62,16 +62,16 @@ router.post('/profile', protect, async (req, res) => {
 // @desc    Add or update address
 // @route   POST /api/user/addresses
 // @access  Private
-router.post('/addresses', protect, async (req, res) => {
+router.post('/addresses', protectCustomer, async (req, res) => {
   try {
     const { id, label, customerName, phone, district, shippingAddress, isDefault } = req.body;
     if (!customerName || !phone || !district || !shippingAddress) {
       return res.status(400).json({ message: 'All address fields are required' });
     }
 
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
-      profile = new UserDetail({ customerUID: req.adminId });
+      profile = new UserDetail({ customerUID: req.customerUID });
     }
 
     // If setting default, unset other defaults
@@ -111,9 +111,9 @@ router.post('/addresses', protect, async (req, res) => {
 // @desc    Delete an address
 // @route   DELETE /api/user/addresses/:id
 // @access  Private
-router.delete('/addresses/:id', protect, async (req, res) => {
+router.delete('/addresses/:id', protectCustomer, async (req, res) => {
   try {
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
       return res.status(404).json({ message: 'Profile not found' });
     }
@@ -142,16 +142,16 @@ router.delete('/addresses/:id', protect, async (req, res) => {
 // @desc    Toggle item in wishlist
 // @route   POST /api/user/wishlist
 // @access  Private
-router.post('/wishlist', protect, async (req, res) => {
+router.post('/wishlist', protectCustomer, async (req, res) => {
   try {
     const { productId } = req.body;
     if (!productId) {
       return res.status(400).json({ message: 'Product ID is required' });
     }
 
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
-      profile = new UserDetail({ customerUID: req.adminId });
+      profile = new UserDetail({ customerUID: req.customerUID });
     }
 
     const index = profile.wishlist.indexOf(productId);
@@ -172,16 +172,16 @@ router.post('/wishlist', protect, async (req, res) => {
 // @desc    Create a support ticket
 // @route   POST /api/user/tickets
 // @access  Private
-router.post('/tickets', protect, async (req, res) => {
+router.post('/tickets', protectCustomer, async (req, res) => {
   try {
     const { subject, description } = req.body;
     if (!subject || !description) {
       return res.status(400).json({ message: 'Subject and description are required' });
     }
 
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
-      profile = new UserDetail({ customerUID: req.adminId });
+      profile = new UserDetail({ customerUID: req.customerUID });
     }
 
     const ticketId = 'TK-' + Math.floor(10000 + Math.random() * 90000);
@@ -203,10 +203,10 @@ router.post('/tickets', protect, async (req, res) => {
 // @desc    Mark notifications as read
 // @route   POST /api/user/notifications/read
 // @access  Private
-router.post('/notifications/read', protect, async (req, res) => {
+router.post('/notifications/read', protectCustomer, async (req, res) => {
   try {
     const { id } = req.body;
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
       return res.status(404).json({ message: 'Profile not found' });
     }
@@ -234,12 +234,12 @@ router.post('/notifications/read', protect, async (req, res) => {
 // @desc    Update notification settings
 // @route   POST /api/user/notifications/settings
 // @access  Private
-router.post('/notifications/settings', protect, async (req, res) => {
+router.post('/notifications/settings', protectCustomer, async (req, res) => {
   try {
     const { email, sms, push } = req.body;
-    let profile = await UserDetail.findOne({ customerUID: req.adminId });
+    let profile = await UserDetail.findOne({ customerUID: req.customerUID });
     if (!profile) {
-      profile = new UserDetail({ customerUID: req.adminId });
+      profile = new UserDetail({ customerUID: req.customerUID });
     }
 
     if (email !== undefined) profile.notificationSettings.email = email;

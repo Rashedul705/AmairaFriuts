@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState, Suspense } from 'react';
 
-const STATUS_STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
+const STATUS_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 
 function OrderSuccessContent() {
   const searchParams = useSearchParams();
@@ -21,6 +21,11 @@ function OrderSuccessContent() {
 
     const fetchOrder = async () => {
       try {
+        const cached = sessionStorage.getItem('lastOrder');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed.order_number === orderID) setOrder(parsed);
+        }
         const apiUrl = '';
         const res = await fetch(`${apiUrl}/api/orders/track/${encodeURIComponent(orderID)}`, { credentials: 'include' });
         const data = await res.json();
@@ -212,6 +217,23 @@ function OrderSuccessContent() {
               )}
             </div>
           ) : null}
+
+          {order && (
+            <div style={{ marginTop: '1.5rem', fontSize: '0.95rem' }}>
+              <h3 style={{ marginBottom: '0.75rem' }}>Order summary</h3>
+              {(order.items || []).map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                  <span>{item.product_name} ({item.variant_name}) x{item.quantity_kg}</span>
+                  <span>৳ {item.subtotal}</span>
+                </div>
+              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.75rem' }}><span>Subtotal</span><span>৳ {order.subtotal}</span></div>
+              {(order.discount_amount || 0) > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Discount</span><span>- ৳ {order.discount_amount}</span></div>}
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Delivery</span><span>৳ {order.delivery_charge}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', marginTop: '0.5rem' }}><span>Total</span><span>৳ {order.total}</span></div>
+              <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>Payment: {order.payment_method} · {order.payment_status}</p>
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '2rem' }}>

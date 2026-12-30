@@ -1,14 +1,18 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const CartContext = createContext();
+
+const itemPrice = (item) => (
+  item.selectedVariant ? item.selectedVariant.price : (item.pricePerKg || item.price_per_kg || item.basePrice || 0)
+);
 
 export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [cartNotice, setCartNotice] = useState('');
 
-  // Load cart from localStorage on initial render
   useEffect(() => {
     const savedCart = localStorage.getItem('cart');
     if (savedCart) {
@@ -21,23 +25,80 @@ export function CartProvider({ children }) {
     setIsLoaded(true);
   }, []);
 
-  // Save cart to localStorage whenever it changes
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem('cart', JSON.stringify(cartItems));
     }
   }, [cartItems, isLoaded]);
 
+  const refreshCartFromCatalog = useCallback(async () => {
+    if (!isLoaded) return;
+    try {
+      const res = await fetch('/api/products', { cache: 'no-store' });
+      if (!res.ok) return;
+      const products = await res.json();
+      if (!Array.isArray(products)) return;
+      const byId = new Map(products.map((p) => [String(p._id), p]));
+      const notices = [];
+
+      setCartItems((prev) => {
+        const next = [];
+        prev.forEach((item) => {
+          const product = byId.get(String(item._id));
+          if (!product) {
+            notices.push(`${item.title || 'An item'} is no longer available and was removed.`);
+            return;
+          }
+          if (product.inStock === false || product.is_available === false) {
+            notices.push(`${product.title} is out of stock and was removed from your cart.`);
+            return;
+          }
+
+          const variants = Array.isArray(product.variants) ? product.variants : [];
+          let selectedVariant = item.selectedVariant || null;
+          if (variants.length > 0) {
+            const match = variants.find((v) => v.label === selectedVariant?.label);
+            if (!match) {
+              selectedVariant = variants[0];
+              notices.push(`${product.title}: the previous pack is no longer available, so we switched to ${selectedVariant.label}.`);
+            } else {
+              selectedVariant = match;
+            }
+          } else {
+            selectedVariant = null;
+          }
+
+          next.push({
+            ...item,
+            ...product,
+            quantity: item.quantity,
+            selectedVariant,
+            cartItemId: `${product._id}_${selectedVariant ? selectedVariant.label : 'default'}`,
+          });
+        });
+        return next;
+      });
+
+      if (notices.length > 0) {
+        setCartNotice(notices.join(' '));
+      }
+    } catch (error) {
+      console.error('Failed to refresh cart', error);
+    }
+  }, [isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded) refreshCartFromCatalog();
+  }, [isLoaded, refreshCartFromCatalog]);
+
   const addToCart = (product, selectedVariant = null) => {
-    // Determine the variant to add
     let variantToAdd = selectedVariant;
     if (!variantToAdd && product.variants && product.variants.length > 0) {
       variantToAdd = product.variants[0];
     }
-    
+
     const priceToUse = variantToAdd ? variantToAdd.price : (product.pricePerKg || product.price_per_kg || product.basePrice);
 
-    // GTM add_to_cart event (Side effect MUST be outside setState)
     if (typeof window !== 'undefined') {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({ ecommerce: null });
@@ -58,24 +119,26 @@ export function CartProvider({ children }) {
     }
 
     setCartItems((prevItems) => {
-      // We consider an item "same" if both product ID and variant label match
       const existingItemIndex = prevItems.findIndex(
-        (item) => 
-          item._id === product._id && 
+        (item) =>
+          item._id === product._id &&
           (variantToAdd ? item.selectedVariant?.label === variantToAdd.label : true)
       );
 
       if (existingItemIndex > -1) {
         const updatedItems = [...prevItems];
-        updatedItems[existingItemIndex].quantity += 1;
+        updatedItems[existingItemIndex] = {
+          ...updatedItems[existingItemIndex],
+          quantity: updatedItems[existingItemIndex].quantity + 1,
+        };
         return updatedItems;
       }
-      
-      return [...prevItems, { 
-        ...product, 
-        quantity: 1, 
+
+      return [...prevItems, {
+        ...product,
+        quantity: 1,
         selectedVariant: variantToAdd,
-        cartItemId: `${product._id}_${variantToAdd ? variantToAdd.label : 'default'}` // Unique ID for cart row
+        cartItemId: `${product._id}_${variantToAdd ? variantToAdd.label : 'default'}`
       }];
     });
   };
@@ -95,41 +158,34 @@ export function CartProvider({ children }) {
 
   const updateVariant = (cartItemId, newVariant) => {
     setCartItems((prevItems) => {
-      // Find the item being changed
-      const itemToChange = prevItems.find(i => i.cartItemId === cartItemId);
+      const itemToChange = prevItems.find((i) => i.cartItemId === cartItemId);
       if (!itemToChange) return prevItems;
-
-      // Construct what the NEW cartItemId will be
       const newCartItemId = `${itemToChange._id}_${newVariant.label}`;
+      const existingRowIndex = prevItems.findIndex((i) => i.cartItemId === newCartItemId && i.cartItemId !== cartItemId);
 
-      // Check if this new variant already exists as a separate row in the cart
-      const existingRowIndex = prevItems.findIndex(i => i.cartItemId === newCartItemId && i.cartItemId !== cartItemId);
-      
       if (existingRowIndex > -1) {
-        // Merge them: add the quantity to the existing row and remove the old row
         const updatedItems = [...prevItems];
-        updatedItems[existingRowIndex].quantity += itemToChange.quantity;
-        return updatedItems.filter(i => i.cartItemId !== cartItemId);
-      } else {
-        // Just update the variant and the cartItemId in place
-        return prevItems.map((item) =>
-          item.cartItemId === cartItemId 
-            ? { ...item, selectedVariant: newVariant, cartItemId: newCartItemId } 
-            : item
-        );
+        updatedItems[existingRowIndex] = {
+          ...updatedItems[existingRowIndex],
+          quantity: updatedItems[existingRowIndex].quantity + itemToChange.quantity,
+        };
+        return updatedItems.filter((i) => i.cartItemId !== cartItemId);
       }
+
+      return prevItems.map((item) =>
+        item.cartItemId === cartItemId
+          ? { ...item, selectedVariant: newVariant, cartItemId: newCartItemId }
+          : item
+      );
     });
   };
 
   const clearCart = () => {
     setCartItems([]);
+    setCartNotice('');
   };
 
-  const cartTotal = cartItems.reduce((total, item) => {
-    const price = item.selectedVariant ? item.selectedVariant.price : (item.pricePerKg || item.price_per_kg || item.basePrice);
-    return total + price * item.quantity;
-  }, 0);
-
+  const cartTotal = cartItems.reduce((total, item) => total + itemPrice(item) * item.quantity, 0);
   const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
 
   return (
@@ -143,6 +199,9 @@ export function CartProvider({ children }) {
         clearCart,
         cartTotal,
         cartCount,
+        cartNotice,
+        setCartNotice,
+        refreshCartFromCatalog,
       }}
     >
       {children}

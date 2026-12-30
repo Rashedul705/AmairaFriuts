@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 
 export default function CartPage() {
-  const { cartItems, updateQuantity, updateVariant, removeFromCart, cartTotal, cartCount } = useCart();
+  const { cartItems, updateQuantity, updateVariant, removeFromCart, cartTotal, cartCount, cartNotice, setCartNotice } = useCart();
 
   if (!cartItems) return null;
 
@@ -15,6 +15,12 @@ export default function CartPage() {
         <h2 style={{ marginBottom: '1.5rem', borderBottom: '2px solid var(--primary-light)', paddingBottom: '1rem' }}>
           Your Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
         </h2>
+        {cartNotice && (
+          <div style={{ padding: '0.9rem 1rem', backgroundColor: '#fff7ed', color: '#9a3412', borderRadius: '0.5rem', marginBottom: '1rem' }}>
+            {cartNotice}
+            <button onClick={() => setCartNotice('')} style={{ marginLeft: '0.75rem', background: 'none', border: 'none', cursor: 'pointer', color: '#9a3412' }}>Dismiss</button>
+          </div>
+        )}
 
         {cartItems.length === 0 ? (
           <div className="text-center" style={{ padding: '4rem 0', backgroundColor: 'var(--bg-card)', borderRadius: '1rem', border: '1px dashed var(--border-color)' }}>

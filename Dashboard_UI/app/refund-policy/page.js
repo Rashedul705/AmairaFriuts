@@ -1,7 +1,10 @@
-export const metadata = {
-  title: 'Refund & Replacement Policy | Amaira Fruits',
+import { pageMetadata } from '@/lib/metadata';
+
+export const metadata = pageMetadata({
+  title: 'Refund & Replacement Policy',
   description: 'Read Amaira Fruits perishable fruit replacement, damaged delivery, and refund policy for Dhaka and nationwide Bangladesh deliveries.',
-};
+  path: '/refund-policy',
+});
 
 export default function RefundPolicyPage() {
   return (

@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const Product = require('../models/Product');
-const { protect } = require('../middleware/auth');
+const Category = require('../models/Category');
+const { protectAdmin } = require('../middleware/auth');
+const { escapeRegex, generateSlug } = require('../utils/helpers');
 
 // Simple in-memory cache
 const cache = {
@@ -15,13 +17,39 @@ const clearCache = () => {
   cache.timestamp = {};
 };
 
-// Helper to generate slug from title
-const generateSlug = (title) => {
-  return title
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '') // Remove non-word characters
-    .replace(/[\s_-]+/g, '-') // Replace spaces/underscores with dashes
-    .replace(/^-+|-+$/g, ''); // Trim dashes
+const uniqueProductSlug = async (base, excludeId = null) => {
+  const root = generateSlug(base) || `product-${Date.now()}`;
+  let slug = root;
+  let attempt = 0;
+  while (true) {
+    const query = { slug };
+    if (excludeId) query._id = { $ne: excludeId };
+    const existing = await Product.findOne(query);
+    if (!existing) return slug;
+    attempt += 1;
+    slug = `${root}-${attempt}`;
+  }
+};
+
+const assertActiveCategory = async (categoryName, { allowInactiveName } = {}) => {
+  const name = String(categoryName || '').trim();
+  if (!name) {
+    const error = new Error('Please provide a category');
+    error.statusCode = 400;
+    throw error;
+  }
+  const category = await Category.findOne({ name });
+  if (!category) {
+    const error = new Error(`Unknown category "${name}". Create it in Admin → Categories first.`);
+    error.statusCode = 400;
+    throw error;
+  }
+  if (category.active === false && category.name !== allowInactiveName) {
+    const error = new Error(`Category "${name}" is inactive. Choose an active category.`);
+    error.statusCode = 400;
+    throw error;
+  }
+  return category.name;
 };
 
 // @desc    Get all products
@@ -38,8 +66,10 @@ router.get('/', async (req, res) => {
 
     let query = {};
     if (category && category !== 'All Products') {
-      // Direct comparison or regex comparison for flexibility
-      query.category = { $regex: new RegExp(`^${category}$`, 'i') };
+      query.category = { $regex: new RegExp(`^${escapeRegex(category)}$`, 'i') };
+    }
+    if (req.query.available === '1') {
+      query.is_available = { $ne: false };
     }
     const products = await Product.find(query).sort({ created_at: -1 });
     
@@ -48,7 +78,7 @@ router.get('/', async (req, res) => {
     
     res.json(products);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 });
 
@@ -81,63 +111,61 @@ router.get('/:slug', async (req, res) => {
 // @desc    Create a product
 // @route   POST /api/products
 // @access  Private (Admin)
-router.post('/', protect, async (req, res) => {
+router.post('/', protectAdmin, async (req, res) => {
   try {
     clearCache();
     const {
       title, description, pricePerKg, daysLeftForPrice, images, category, variants,
       inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
-      metaTitle, metaDescription
+      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days
     } = req.body;
 
     if (!title || !pricePerKg || !category) {
       return res.status(400).json({ message: 'Please provide title, pricePerKg, and category' });
     }
 
-    let slug = customSlug ? generateSlug(customSlug) : generateSlug(title);
-    const existing = await Product.findOne({ slug });
-    if (existing) {
-      slug = `${slug}-${Math.floor(Math.random() * 10000)}`;
-    }
+    const resolvedCategory = await assertActiveCategory(category);
+
+    const slug = await uniqueProductSlug(customSlug || title);
 
     const product = new Product({
       name: title,
       title,
       slug,
       description,
-      meta_title: metaTitle || '',
-      meta_description: metaDescription || '',
+      meta_title: metaTitle || meta_title || '',
+      meta_description: metaDescription || meta_description || '',
       sku: sku || '',
       weight_kg: weightKg !== undefined ? Number(weightKg) : 1,
       compare_at_price: compareAtPrice !== undefined && compareAtPrice !== '' ? Number(compareAtPrice) : undefined,
       price_per_kg: pricePerKg,
-      price_validity_days: daysLeftForPrice,
+      price_validity_days: price_validity_days !== undefined ? price_validity_days : daysLeftForPrice,
       price_updated_at: Date.now(),
       images: images || [],
-      category,
+      category: resolvedCategory,
       variants: variants || [],
       inStock: inStock !== undefined ? inStock : true,
-      stock_kg: stockQuantity !== undefined ? Number(stockQuantity) : 0,
+      stock_kg: stockQuantity !== undefined ? Number(stockQuantity) : (stock_kg !== undefined ? Number(stock_kg) : 0),
       freeDelivery: freeDelivery !== undefined ? freeDelivery : false,
     });
 
     const createdProduct = await product.save();
     res.status(201).json(createdProduct);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 });
 
 // @desc    Update a product
 // @route   PUT /api/products/:id
 // @access  Private (Admin)
-router.put('/:id', protect, async (req, res) => {
+router.put('/:id', protectAdmin, async (req, res) => {
   try {
     clearCache();
     const {
       title, description, pricePerKg, daysLeftForPrice, images, category, variants,
       inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
-      metaTitle, metaDescription
+      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days
     } = req.body;
 
     const product = await Product.findById(req.params.id);
@@ -146,53 +174,52 @@ router.put('/:id', protect, async (req, res) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    if (customSlug && customSlug.trim() !== product.slug) {
-      let newSlug = generateSlug(customSlug);
-      const existing = await Product.findOne({ slug: newSlug });
-      product.slug = (existing && existing._id.toString() !== product._id.toString())
-        ? `${newSlug}-${Math.floor(Math.random() * 10000)}`
-        : newSlug;
-    } else if (title && title !== product.title) {
-      let newSlug = generateSlug(title);
-      const existing = await Product.findOne({ slug: newSlug });
-      if (existing && existing._id.toString() !== product._id.toString()) {
-        product.slug = `${newSlug}-${Math.floor(Math.random() * 10000)}`;
-      } else {
-        product.slug = newSlug;
+    // Keep the existing public URL unless the admin explicitly sends a different slug.
+    if (customSlug !== undefined && String(customSlug).trim() !== '') {
+      const requestedSlug = generateSlug(customSlug);
+      if (requestedSlug && requestedSlug !== product.slug) {
+        product.slug = await uniqueProductSlug(requestedSlug, product._id);
       }
     }
 
     product.name = title || product.name;
     product.title = title || product.title;
     product.description = description !== undefined ? description : product.description;
-    if (metaTitle !== undefined) product.meta_title = metaTitle;
-    if (metaDescription !== undefined) product.meta_description = metaDescription;
+    if (metaTitle !== undefined || meta_title !== undefined) product.meta_title = metaTitle !== undefined ? metaTitle : meta_title;
+    if (metaDescription !== undefined || meta_description !== undefined) product.meta_description = metaDescription !== undefined ? metaDescription : meta_description;
     if (sku !== undefined) product.sku = sku;
     if (weightKg !== undefined) product.weight_kg = Number(weightKg) || 1;
     if (compareAtPrice !== undefined) product.compare_at_price = compareAtPrice !== '' ? Number(compareAtPrice) : undefined;
+    const previousPrice = product.price_per_kg;
     product.price_per_kg = pricePerKg !== undefined ? pricePerKg : product.price_per_kg;
-    if (daysLeftForPrice !== undefined && daysLeftForPrice !== product.daysLeftForPrice) {
-      product.price_validity_days = daysLeftForPrice;
+    const nextValidity = price_validity_days !== undefined ? price_validity_days : daysLeftForPrice;
+    if (nextValidity !== undefined && Number(nextValidity) !== Number(product.price_validity_days)) {
+      product.price_validity_days = nextValidity === '' || nextValidity === null ? undefined : Number(nextValidity);
+      product.price_updated_at = Date.now();
+    } else if (pricePerKg !== undefined && Number(pricePerKg) !== Number(previousPrice)) {
       product.price_updated_at = Date.now();
     }
     product.images = images || product.images;
-    product.category = category || product.category;
+    if (category) {
+      product.category = await assertActiveCategory(category, { allowInactiveName: product.category });
+    }
     product.variants = variants || product.variants;
     product.inStock = inStock !== undefined ? inStock : product.inStock;
-    product.stock_kg = stockQuantity !== undefined ? Number(stockQuantity) : product.stock_kg;
+    if (stockQuantity !== undefined) product.stock_kg = Number(stockQuantity);
+    else if (stock_kg !== undefined) product.stock_kg = Number(stock_kg);
     product.freeDelivery = freeDelivery !== undefined ? freeDelivery : product.freeDelivery;
 
     const updatedProduct = await product.save();
     res.json(updatedProduct);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 });
 
 // @desc    Delete a product
 // @route   DELETE /api/products/:id
 // @access  Private (Admin)
-router.delete('/:id', protect, async (req, res) => {
+router.delete('/:id', protectAdmin, async (req, res) => {
   try {
     clearCache();
     const product = await Product.findById(req.params.id);
@@ -209,7 +236,7 @@ router.delete('/:id', protect, async (req, res) => {
 // @desc    Seed sample products
 // @route   POST /api/products/seed
 // @access  Public
-router.post('/seed', async (req, res) => {
+router.post('/seed', protectAdmin, async (req, res) => {
   try {
     const count = await Product.countDocuments();
     if (count > 0) {

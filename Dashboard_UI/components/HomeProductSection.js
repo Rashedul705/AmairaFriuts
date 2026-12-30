@@ -5,11 +5,9 @@ import ProductCard from '@/components/ProductCard';
 import { categoriesWithProducts } from '@/lib/store';
 
 const FALLBACK_CATEGORIES = [
-  { name: 'Combo Package', name_bn: 'কম্বো প্যাকেজ', emoji: '🧺' },
   { name: 'Mango (আম)', name_bn: 'আম', emoji: '🥭' },
-  { name: 'Dates (খেজুর)', name_bn: 'খেজুর', emoji: '🌴' },
-  { name: 'Pickle (আচার)', name_bn: 'আচার', emoji: '🫙' },
-  { name: 'Fresh Fruits', name_bn: 'তাজা ফল', emoji: '🍇' },
+  { name: 'Dried Mango (শুকনো আম)', name_bn: 'শুকনো আম', emoji: '🥭' },
+  { name: 'Black Garlic (ব্ল্যাক গার্লিক)', name_bn: 'ব্ল্যাক গার্লিক', emoji: '🧄' },
 ];
 
 export default function HomeProductSection({ initialProducts, initialCategories = [] }) {

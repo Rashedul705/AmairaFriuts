@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { isStorefrontVisible } = require('../utils/storefront');
 const AbandonedCart = require('../models/AbandonedCart');
 const SuccessfulCustomer = require('../models/SuccessfulCustomer');
 const AbandonedCustomer = require('../models/AbandonedCustomer');
@@ -47,6 +48,12 @@ const resolveLineItem = async (item) => {
   if (!product) {
     const error = new Error(`Product not found: ${productId}`);
     error.statusCode = 404;
+    throw error;
+  }
+  if (!(await isStorefrontVisible(product))) {
+    const error = new Error(`"${product.title}" is not available. Please remove it from your cart.`);
+    error.statusCode = 400;
+    error.code = 'NOT_AVAILABLE';
     throw error;
   }
   if (!productIsPurchasable(product)) {

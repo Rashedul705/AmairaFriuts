@@ -3,7 +3,7 @@ const API_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'h
 
 async function getProduct(slug) {
   try {
-    const res = await fetch(`${API_URL}/api/products/${slug}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${API_URL}/api/products/${slug}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -17,8 +17,8 @@ export async function generateMetadata({ params }) {
 
   if (!product) {
     return {
-      title: 'Product Not Found',
-      description: 'Explore fresh orchard fruits at Amaira Fruits.',
+      title: 'Product Not Available',
+      description: 'This product is not available on the Amaira Fruits storefront.',
     };
   }
 

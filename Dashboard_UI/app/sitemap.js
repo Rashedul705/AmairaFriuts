@@ -21,7 +21,7 @@ export default async function sitemap() {
 
   let productRoutes = [];
   try {
-    const res = await fetch(`${API_URL}/api/products`, { next: { revalidate: 3600 } });
+    const res = await fetch(`${API_URL}/api/products`, { cache: 'no-store' });
     if (res.ok) {
       const products = await res.json();
       if (Array.isArray(products)) {

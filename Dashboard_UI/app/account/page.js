@@ -700,7 +700,7 @@ export default function AccountPage() {
                                 Invoice
                               </button>
                               
-                              <Link href={`/product/${order.product?.slug || 'combo'}`} className="btn btn-primary" style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem', display: 'inline-block' }}>
+                              <Link href={order.product?.slug ? `/product/${order.product.slug}` : '/shop'} className="btn btn-primary" style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem', display: 'inline-block' }}>
                                 Reorder
                               </Link>
 
@@ -1111,7 +1111,7 @@ export default function AccountPage() {
                   <div className="coupon-card">
                     <div>
                       <h4 style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>৳50 Flat Off</h4>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>On combos. Valid till July 2026</p>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>On mango, dried mango, and black garlic. Valid till July 2026</p>
                     </div>
                     <span className="coupon-code">WELCOME50</span>
                   </div>

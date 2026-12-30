@@ -3,19 +3,16 @@ const router = express.Router();
 const Product = require('../models/Product');
 const Category = require('../models/Category');
 const { protectAdmin } = require('../middleware/auth');
-const { escapeRegex, generateSlug } = require('../utils/helpers');
+const { generateSlug } = require('../utils/helpers');
+const {
+  clearProductCache,
+  getCached,
+  setCached,
+  storefrontProductQuery,
+  isStorefrontVisible
+} = require('../utils/storefront');
 
-// Simple in-memory cache
-const cache = {
-  data: {},
-  timestamp: {}
-};
-const CACHE_DURATION = 60 * 1000; // 60 seconds
-
-const clearCache = () => {
-  cache.data = {};
-  cache.timestamp = {};
-};
+const clearCache = clearProductCache;
 
 const uniqueProductSlug = async (base, excludeId = null) => {
   const root = generateSlug(base) || `product-${Date.now()}`;
@@ -59,26 +56,29 @@ router.get('/', async (req, res) => {
   try {
     const { category } = req.query;
     const cacheKey = `products_${category || 'all'}`;
-    
-    if (cache.data[cacheKey] && (Date.now() - cache.timestamp[cacheKey]) < CACHE_DURATION) {
-      return res.json(cache.data[cacheKey]);
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return res.json(cached);
     }
 
-    let query = {};
-    if (category && category !== 'All Products') {
-      query.category = { $regex: new RegExp(`^${escapeRegex(category)}$`, 'i') };
-    }
-    if (req.query.available === '1') {
-      query.is_available = { $ne: false };
-    }
+    const query = await storefrontProductQuery(category);
     const products = await Product.find(query).sort({ created_at: -1 });
-    
-    cache.data[cacheKey] = products;
-    cache.timestamp[cacheKey] = Date.now();
-    
+    setCached(cacheKey, products);
     res.json(products);
   } catch (error) {
     res.status(error.statusCode || 500).json({ message: error.message });
+  }
+});
+
+// @desc    Get all products for admin, including hidden ones
+// @route   GET /api/products/admin
+// @access  Private (Admin)
+router.get('/admin', protectAdmin, async (req, res) => {
+  try {
+    const products = await Product.find({}).sort({ created_at: -1 });
+    res.json(products);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 });
 
@@ -89,19 +89,17 @@ router.get('/:slug', async (req, res) => {
   try {
     const slug = req.params.slug;
     const cacheKey = `product_${slug}`;
-    
-    if (cache.data[cacheKey] && (Date.now() - cache.timestamp[cacheKey]) < CACHE_DURATION) {
-      return res.json(cache.data[cacheKey]);
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return res.json(cached);
     }
 
     const product = await Product.findOne({ slug });
-    if (!product) {
+    if (!product || !(await isStorefrontVisible(product))) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    
-    cache.data[cacheKey] = product;
-    cache.timestamp[cacheKey] = Date.now();
-    
+
+    setCached(cacheKey, product);
     res.json(product);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -117,7 +115,8 @@ router.post('/', protectAdmin, async (req, res) => {
     const {
       title, description, pricePerKg, daysLeftForPrice, images, category, variants,
       inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
-      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days
+      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days,
+      is_available
     } = req.body;
 
     if (!title || !pricePerKg || !category) {
@@ -147,6 +146,7 @@ router.post('/', protectAdmin, async (req, res) => {
       inStock: inStock !== undefined ? inStock : true,
       stock_kg: stockQuantity !== undefined ? Number(stockQuantity) : (stock_kg !== undefined ? Number(stock_kg) : 0),
       freeDelivery: freeDelivery !== undefined ? freeDelivery : false,
+      is_available: is_available !== undefined ? Boolean(is_available) : true,
     });
 
     const createdProduct = await product.save();
@@ -165,7 +165,8 @@ router.put('/:id', protectAdmin, async (req, res) => {
     const {
       title, description, pricePerKg, daysLeftForPrice, images, category, variants,
       inStock, stockQuantity, freeDelivery, sku, weightKg, compareAtPrice, slug: customSlug,
-      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days
+      metaTitle, metaDescription, meta_title, meta_description, stock_kg, price_validity_days,
+      is_available
     } = req.body;
 
     const product = await Product.findById(req.params.id);
@@ -208,6 +209,7 @@ router.put('/:id', protectAdmin, async (req, res) => {
     if (stockQuantity !== undefined) product.stock_kg = Number(stockQuantity);
     else if (stock_kg !== undefined) product.stock_kg = Number(stock_kg);
     product.freeDelivery = freeDelivery !== undefined ? freeDelivery : product.freeDelivery;
+    if (is_available !== undefined) product.is_available = Boolean(is_available);
 
     const updatedProduct = await product.save();
     res.json(updatedProduct);

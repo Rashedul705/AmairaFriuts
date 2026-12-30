@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 const CATEGORIES = [
-  "Combo Package",
   "Mango (আম)",
-  "Dates (খেজুর)",
-  "Pickle (আচার)",
-  "Fresh Fruits"
+  "Dried Mango (শুকনো আম)",
+  "Black Garlic (ব্ল্যাক গার্লিক)"
 ];
 
 const BRANDS = [
@@ -178,6 +176,7 @@ export default function UnifiedAdminDashboard() {
     variantsList: [],
     freeDelivery: false,
     inStock: true,
+    isAvailable: true,
     stockQuantity: 0,
     sku: '',
     barcode: '',
@@ -256,7 +255,7 @@ export default function UnifiedAdminDashboard() {
         unseenRes,
         reportsRes
       ] = await Promise.all([
-        fetch(`${apiUrl}/api/products`, { cache: 'no-store' }),
+        fetch(`${apiUrl}/api/products/admin`, { credentials: 'include', cache: 'no-store' }),
         fetch(`${apiUrl}/api/orders`, { credentials: 'include' }),
         fetch(`${apiUrl}/api/orders/admin/successful-customers`, { credentials: 'include' }),
         fetch(`${apiUrl}/api/orders/admin/abandoned-carts`, { credentials: 'include' }),
@@ -432,6 +431,7 @@ export default function UnifiedAdminDashboard() {
       variants: parsedVariants,
       freeDelivery: productForm.freeDelivery,
       inStock: productForm.inStock,
+      is_available: productForm.isAvailable,
       stockQuantity: Number(productForm.stockQuantity) || 0,
       stock_kg: Number(productForm.stockQuantity) || 0,
       sku: productForm.sku,
@@ -506,6 +506,7 @@ export default function UnifiedAdminDashboard() {
       variantsList: vList,
       freeDelivery: prod.freeDelivery || false,
       inStock: prod.inStock !== undefined ? prod.inStock : true,
+      isAvailable: prod.is_available !== false,
       stockQuantity: prod.stock_kg != null ? prod.stock_kg : 0,
       sku: prod.sku || '',
       barcode: prod.barcode || '',
@@ -534,6 +535,7 @@ export default function UnifiedAdminDashboard() {
       variantsList: [],
       freeDelivery: false,
       inStock: true,
+      isAvailable: true,
       stockQuantity: 0,
       sku: '',
       barcode: '',
@@ -1187,12 +1189,16 @@ export default function UnifiedAdminDashboard() {
                           <th>Category</th>
                           <th>Price / Kg</th>
                           <th>Stock</th>
+                          <th>Storefront</th>
                           <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {products.map(prod => {
                           const img = prod.images && prod.images.length > 0 ? prod.images[0] : "https://images.unsplash.com/photo-1619546813926-a78fa6372cd2?w=80";
+                          const categoryRecord = categories.find((cat) => cat.name === prod.category);
+                          const categoryInactive = categoryRecord?.active === false;
+                          const storefrontVisible = prod.is_available !== false && !categoryInactive;
                           return (
                             <tr key={prod._id}>
                               <td>
@@ -1221,9 +1227,37 @@ export default function UnifiedAdminDashboard() {
                                 </span>
                               </td>
                               <td>
-                                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                <span className={`ticket-badge ${storefrontVisible ? 'resolved' : 'open'}`} style={{ backgroundColor: storefrontVisible ? undefined : '#f8d7da', color: storefrontVisible ? undefined : '#721c24' }}>
+                                  {storefrontVisible ? 'Visible' : 'Hidden'}
+                                </span>
+                              </td>
+                              <td>
+                                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                                   <button onClick={() => startEditProduct(prod)} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>
                                     Edit
+                                  </button>
+                                  <button
+                                    disabled={categoryInactive}
+                                    title={categoryInactive ? 'Reactivate the category to show this product on the storefront' : undefined}
+                                    onClick={async () => {
+                                      if (categoryInactive) return;
+                                      const res = await fetch(`/api/products/${prod._id}`, {
+                                        method: 'PUT',
+                                        credentials: 'include',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ is_available: prod.is_available === false })
+                                      });
+                                      if (!res.ok) {
+                                        const data = await res.json().catch(() => ({}));
+                                        showModalAlert(data.message || 'Could not update storefront visibility', 'Error', 'danger');
+                                        return;
+                                      }
+                                      loadAllAdminData();
+                                    }}
+                                    className="btn btn-outline"
+                                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', opacity: categoryInactive ? 0.55 : 1 }}
+                                  >
+                                    {categoryInactive ? 'Hidden' : (prod.is_available === false ? 'Show' : 'Hide')}
                                   </button>
                                   <button onClick={() => deleteProduct(prod._id)} className="btn btn-accent" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', backgroundColor: '#e62c2c' }}>
                                     Delete
@@ -1319,6 +1353,10 @@ export default function UnifiedAdminDashboard() {
                       <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                         <input type="checkbox" checked={productForm.inStock} onChange={e => setProductForm({ ...productForm, inStock: e.target.checked })} />
                         <strong>Listed in Stock</strong>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={productForm.isAvailable} onChange={e => setProductForm({ ...productForm, isAvailable: e.target.checked })} />
+                        <strong>Visible on storefront</strong>
                       </label>
                     </div>
 

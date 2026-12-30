@@ -2,18 +2,18 @@ import { Suspense } from 'react';
 import ShopClient from '@/components/ShopClient';
 import { pageMetadata } from '@/lib/metadata';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Fruits Shop — Fresh Mangoes, Dates & Seasonal Harvest',
-  description: 'Order chemical-free Rajshahi & Chapainawabganj mangoes, dates, pickles, and fruit combos with fast delivery across Dhaka and Bangladesh.',
+  title: 'Fruits Shop — Fresh Mangoes, Dried Mango & Black Garlic',
+  description: 'Order chemical-free Rajshahi and Chapainawabganj mangoes, dried mango, and black garlic with fast delivery across Dhaka and Bangladesh.',
   path: '/shop',
 });
 
 async function getJson(path) {
   try {
     const apiUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
-    const res = await fetch(`${apiUrl}${path}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${apiUrl}${path}`, { cache: 'no-store' });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data : [];

@@ -15,7 +15,7 @@ export default function About() {
           Welcome to <strong>Amaira Fruits</strong>, your trusted source for safe, fresh, and premium quality fruits. We are dedicated to providing you the very best of each seasonal harvest, with a focus on chemical-free ripening, direct farmer sourcing, and hygienic packaging.
         </p>
         <p style={{ fontSize: '1.1rem', lineHeight: '1.8', marginBottom: '1.5rem' }}>
-          Founded in 2026, Amaira Fruits began with a simple mission in North Bengal: to connect families directly with trusted local orchards. Through careful orchard quality testing and hand-sorting, we bring the finest mangoes, dates, pickles, and curated gift boxes directly to your doorstep across Dhaka and Bangladesh.
+          Founded in 2026, Amaira Fruits began with a simple mission in North Bengal: to connect families directly with trusted local orchards. Through careful orchard quality testing and hand-sorting, we bring the finest mangoes, dried mango, and black garlic directly to your doorstep across Dhaka and Bangladesh.
         </p>
         <h2 style={{ marginTop: '3rem', marginBottom: '1rem' }}>Our Core Values</h2>
         <ul style={{ fontSize: '1.05rem', lineHeight: '1.8', paddingLeft: '1.5rem', marginBottom: '2rem' }}>

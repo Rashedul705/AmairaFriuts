@@ -5,6 +5,7 @@ const Product = require('../models/Product');
 const { protectAdmin } = require('../middleware/auth');
 const { uniqueSlug } = require('../utils/seedCategories');
 const { generateSlug } = require('../utils/helpers');
+const { clearProductCache } = require('../utils/storefront');
 
 const serialize = (category) => ({
   _id: category._id,
@@ -72,6 +73,7 @@ router.post('/', protectAdmin, async (req, res) => {
       emoji: String(req.body.emoji || '').trim()
     });
 
+    clearProductCache();
     res.status(201).json(serialize(category));
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -90,6 +92,7 @@ router.put('/reorder', protectAdmin, async (req, res) => {
         sort_order: item.sort_order !== undefined ? Number(item.sort_order) : (index + 1) * 10
       });
     }));
+    clearProductCache();
     const categories = await Category.find({}).sort({ sort_order: 1, name: 1 });
     res.json(categories.map(serialize));
   } catch (error) {
@@ -133,6 +136,7 @@ router.put('/:id', protectAdmin, async (req, res) => {
       await Product.updateMany({ category: previousName }, { $set: { category: category.name } });
     }
 
+    clearProductCache();
     res.json(serialize(category));
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -147,6 +151,7 @@ router.patch('/:id/active', protectAdmin, async (req, res) => {
     }
     category.active = req.body.active !== undefined ? Boolean(req.body.active) : !category.active;
     await category.save();
+    clearProductCache();
     res.json(serialize(category));
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -166,6 +171,7 @@ router.delete('/:id', protectAdmin, async (req, res) => {
       });
     }
     await Category.deleteOne({ _id: category._id });
+    clearProductCache();
     res.json({ message: 'Category removed' });
   } catch (error) {
     res.status(500).json({ message: error.message });

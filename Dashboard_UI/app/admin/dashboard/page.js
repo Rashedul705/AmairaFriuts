@@ -3137,7 +3137,7 @@ export default function UnifiedAdminDashboard() {
       {/* ========================================================================= */}
       {selectedOrder && (
         <div className="invoice-modal" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1.5rem' }}>
-          <div className="invoice-modal-card" style={{ backgroundColor: '#ffffff', borderRadius: '1rem', padding: '1.25rem', maxWidth: '760px', width: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
+          <div className="invoice-modal-card invoice-sheet">
             
             {/* Printable Container */}
             <div className="invoice-print-area">

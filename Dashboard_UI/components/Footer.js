@@ -2,13 +2,19 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { DEFAULT_STORE_INFO, normalizeStoreInfo } from '@/lib/orderDisplay';
+import { fetchStoreSettings } from '@/lib/store';
 
 export default function Footer() {
   const pathname = usePathname();
   const currentYear = new Date().getFullYear();
   const [categories, setCategories] = useState([]);
+  const [storeAddress, setStoreAddress] = useState(DEFAULT_STORE_INFO.address);
 
   useEffect(() => {
+    fetchStoreSettings().then((settings) => {
+      setStoreAddress(normalizeStoreInfo(settings.store).address);
+    });
     fetch('/api/categories')
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
@@ -62,7 +68,7 @@ export default function Footer() {
             <h4>Contact Info</h4>
             <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>📞 Phone: <a href="tel:+8801740414134" style={{ color: 'inherit' }}>+880 1740-414134</a></p>
             <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>✉️ Email: <a href="mailto:sales@amairafruits.com" style={{ color: 'inherit' }}>sales@amairafruits.com</a></p>
-            <p style={{ fontSize: '0.9rem', marginBottom: '0.75rem' }}>📍 Address: Banani, Dhaka, Bangladesh</p>
+            <p style={{ fontSize: '0.9rem', marginBottom: '0.75rem' }}>📍 Address: {storeAddress}</p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
               <a href="https://www.facebook.com/amairafruits" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--primary)', textDecoration: 'underline' }}>
                 Facebook Page

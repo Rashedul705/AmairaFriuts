@@ -1,4 +1,5 @@
 import { pageMetadata } from '@/lib/metadata';
+import StoreAddressText from '@/components/StoreAddressText';
 
 export const metadata = pageMetadata({
   title: 'Terms & Conditions',
@@ -42,7 +43,7 @@ export default function TermsAndConditionsPage() {
           <p>
             For any questions regarding these terms, reach us at{' '}
             <a href="mailto:sales@amairafruits.com" style={{ color: 'var(--primary)', fontWeight: '600' }}>sales@amairafruits.com</a>{' '}
-            or <strong>+880 1740-414134</strong> (Banani, Dhaka, Bangladesh).
+            or <strong>+880 1740-414134</strong> (<StoreAddressText />).
           </p>
         </div>
       </div>

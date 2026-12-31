@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   amountDueCod,
   deliveryChargeLabel,
+  dhakaDateKey,
   formatAddress,
   formatDhakaDateTime,
   isUnpaidCod,
@@ -125,6 +126,13 @@ export default function UnifiedAdminDashboard() {
 
   const [reviews] = useState([]);
   const [storeInfo, setStoreInfo] = useState(normalizeStoreInfo());
+  const [blacklistedPhones, setBlacklistedPhones] = useState([]);
+  const [blacklistInput, setBlacklistInput] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [orderDateFrom, setOrderDateFrom] = useState('');
+  const [orderDateTo, setOrderDateTo] = useState('');
+  const [abandonedClearDays, setAbandonedClearDays] = useState(30);
 
   const [blogs, setBlogs] = useState([
     { id: '1', title: 'Why Organic Mangoes are Safer for Children', category: 'Health Tips', views: 320, author: 'Dr. Tasnim Ahmed' },
@@ -132,14 +140,6 @@ export default function UnifiedAdminDashboard() {
   ]);
 
 
-  const [settings, setSettings] = useState({
-    siteName: 'Amaira Fruits',
-    vatPercent: 5,
-    currency: '৳',
-    timezone: 'Dhaka (GMT+6)',
-    logoUrl: '',
-    maintenanceMode: false
-  });
 
   const [shippingConfig, setShippingConfig] = useState({
     dhakaCharge: 80,
@@ -294,6 +294,7 @@ export default function UnifiedAdminDashboard() {
         if (sData.shipping) setShippingConfig(prev => ({ ...prev, ...sData.shipping }));
         if (sData.payment) setPaymentConfig(prev => ({ ...prev, ...sData.payment }));
         setStoreInfo(normalizeStoreInfo(sData.store));
+        setBlacklistedPhones(Array.isArray(sData.blacklistedPhones) ? sData.blacklistedPhones : []);
       }
       if (catRes.ok) setCategories(await catRes.json());
       if (unseenRes.ok) {
@@ -1770,7 +1771,47 @@ export default function UnifiedAdminDashboard() {
                     </button>
                   </div>
 
-                  {orderTab === 'Successful' && (
+                  {orderTab === 'Successful' && (() => {
+                    const statusOptions = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
+                    const statusCounts = statusOptions.reduce((counts, status) => {
+                      counts[status] = orders.filter((order) => order.order_status === status).length;
+                      return counts;
+                    }, {});
+                    const query = orderSearch.trim().toLowerCase();
+                    const visibleOrders = orders.filter((order) => {
+                      if (orderStatusFilter !== 'all' && order.order_status !== orderStatusFilter) return false;
+                      const orderDate = dhakaDateKey(order.created_at);
+                      if (orderDateFrom && orderDate && orderDate < orderDateFrom) return false;
+                      if (orderDateTo && orderDate && orderDate > orderDateTo) return false;
+                      if (!query) return true;
+                      const haystack = [
+                        order.order_number,
+                        order.customer_snapshot?.name,
+                        order.customer_snapshot?.phone,
+                      ].join(' ').toLowerCase();
+                      return haystack.includes(query);
+                    });
+                    return (
+                    <div>
+                    <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+                      <input className="form-input" value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Search order no, name, or phone" style={{ flex: '1 1 220px' }} />
+                      <select className="form-input" value={orderStatusFilter} onChange={(e) => setOrderStatusFilter(e.target.value)} style={{ flex: '0 1 180px' }}>
+                        <option value="all">All statuses ({orders.length})</option>
+                        {statusOptions.map((status) => (
+                          <option key={status} value={status}>{orderStatusLabel(status)} ({statusCounts[status]})</option>
+                        ))}
+                      </select>
+                      <input className="form-input" type="date" value={orderDateFrom} onChange={(e) => setOrderDateFrom(e.target.value)} aria-label="From date" style={{ flex: '0 1 160px' }} />
+                      <input className="form-input" type="date" value={orderDateTo} onChange={(e) => setOrderDateTo(e.target.value)} aria-label="To date" style={{ flex: '0 1 160px' }} />
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                      <button type="button" className="btn btn-outline" style={{ padding: '0.25rem 0.55rem', fontSize: '0.75rem' }} onClick={() => setOrderStatusFilter('all')}>All ({orders.length})</button>
+                      {statusOptions.map((status) => (
+                        <button key={status} type="button" className="btn btn-outline" style={{ padding: '0.25rem 0.55rem', fontSize: '0.75rem', borderColor: orderStatusFilter === status ? 'var(--primary)' : undefined }} onClick={() => setOrderStatusFilter(status)}>
+                          {orderStatusLabel(status)} ({statusCounts[status]})
+                        </button>
+                      ))}
+                    </div>
                     <div className="admin-table-container" style={{ marginTop: '1rem', overflowX: 'auto' }}>
                       <table className="admin-table">
                         <thead>
@@ -1785,14 +1826,17 @@ export default function UnifiedAdminDashboard() {
                           </tr>
                         </thead>
                         <tbody>
-                        {orders.map(o => {
+                        {visibleOrders.length === 0 && (
+                          <tr><td colSpan="7" className="text-center">No orders match these filters.</td></tr>
+                        )}
+                        {visibleOrders.map(o => {
                           const phoneClean = (o.customer_snapshot?.phone || '').replace(/[\s-]/g, '');
                           const waPhone = phoneClean.startsWith('0') ? `88${phoneClean}` : phoneClean;
                           const bdDate = formatDhakaDateTime(o.created_at);
                           return (
                           <tr key={o._id}>
                             <td>
-                              <strong>{o.order_number}</strong>
+                              <strong className="admin-order-number">{o.order_number}</strong>
                               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{bdDate}</div>
                               {o.source && o.source !== 'website' && (
                                 <span style={{ fontSize: '0.68rem', background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>{o.source}</span>
@@ -1806,6 +1850,33 @@ export default function UnifiedAdminDashboard() {
                                   <>
                                     <a href={`tel:${phoneClean}`} title="Call Customer" style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.4rem', borderRadius: '4px', fontSize: '0.72rem', textDecoration: 'none', fontWeight: '600' }}>📞 Call</a>
                                     <a href={`https://wa.me/${waPhone}?text=${encodeURIComponent(`Assalamu Alaikum ${o.customer_snapshot?.name || ''}, regarding your Amaira Fruits order ${o.order_number}:`)}`} target="_blank" rel="noopener noreferrer" title="WhatsApp Customer" style={{ background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: '4px', fontSize: '0.72rem', textDecoration: 'none', fontWeight: '600' }}>💬 WA</a>
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      style={{ padding: '0.1rem 0.4rem', fontSize: '0.72rem' }}
+                                      onClick={async () => {
+                                        const phone = phoneClean.startsWith('88') ? phoneClean.slice(2) : phoneClean;
+                                        if (!phone) return;
+                                        if (!window.confirm(`Blacklist ${phone}? Future orders from this phone will be rejected.`)) return;
+                                        try {
+                                          const next = Array.from(new Set([...blacklistedPhones, phone]));
+                                          const res = await fetch('/api/settings', {
+                                            method: 'PUT',
+                                            credentials: 'include',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ blacklistedPhones: next })
+                                          });
+                                          const data = await res.json();
+                                          if (!res.ok) throw new Error(data.message || 'Failed to blacklist phone');
+                                          setBlacklistedPhones(data.blacklistedPhones || next);
+                                          showModalAlert(`${phone} is blacklisted.`, 'Blacklist Updated', 'success');
+                                        } catch (err) {
+                                          showModalAlert(err.message, 'Blacklist Failed', 'error');
+                                        }
+                                      }}
+                                    >
+                                      Blacklist
+                                    </button>
                                   </>
                                 )}
                               </div>
@@ -1880,8 +1951,8 @@ export default function UnifiedAdminDashboard() {
                                       showModalAlert(err.message, 'Courier Error', 'error');
                                     }
                                   }}
-                                  className="btn btn-outline"
-                                  style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem', display: 'block' }}
+                                  className="btn btn-outline admin-steadfast-btn"
+                                  style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem', display: 'inline-block' }}
                                 >
                                   🚚 Send to Steadfast
                                 </button>
@@ -1903,9 +1974,35 @@ export default function UnifiedAdminDashboard() {
                       </tbody>
                     </table>
                   </div>
-                  )}
+                    </div>
+                    );
+                  })()}
 
                   {orderTab === 'Abandoned' && (
+                    <div>
+                    <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', margin: '1rem 0' }}>
+                      <label style={{ fontSize: '0.85rem' }}>Clear carts older than</label>
+                      <input className="form-input" type="number" min="1" value={abandonedClearDays} onChange={(e) => setAbandonedClearDays(Number(e.target.value) || 1)} style={{ width: '90px' }} />
+                      <span style={{ fontSize: '0.85rem' }}>days</span>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={async () => {
+                          if (!window.confirm(`Delete abandoned carts older than ${abandonedClearDays} days?`)) return;
+                          try {
+                            const res = await fetch(`/api/orders/admin/abandoned-carts?olderThanDays=${abandonedClearDays}`, { method: 'DELETE', credentials: 'include' });
+                            const data = await res.json();
+                            if (!res.ok) throw new Error(data.message || 'Failed to clear abandoned carts');
+                            showModalAlert(`Deleted ${data.deletedCount || 0} abandoned carts.`, 'Abandoned Carts Cleared', 'success');
+                            loadAllAdminData();
+                          } catch (err) {
+                            showModalAlert(err.message, 'Delete Failed', 'error');
+                          }
+                        }}
+                      >
+                        Clear Old Carts
+                      </button>
+                    </div>
                     <div className="admin-table-container">
                       <table className="admin-table">
                         <thead>
@@ -1957,11 +2054,30 @@ export default function UnifiedAdminDashboard() {
                                 >
                                   Follow Up 💬
                                 </a>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', marginLeft: '0.35rem' }}
+                                  onClick={async () => {
+                                    if (!window.confirm('Delete this abandoned cart?')) return;
+                                    try {
+                                      const res = await fetch(`/api/orders/admin/abandoned-carts/${cart._id}`, { method: 'DELETE', credentials: 'include' });
+                                      const data = await res.json();
+                                      if (!res.ok) throw new Error(data.message || 'Failed to delete abandoned cart');
+                                      loadAllAdminData();
+                                    } catch (err) {
+                                      showModalAlert(err.message, 'Delete Failed', 'error');
+                                    }
+                                  }}
+                                >
+                                  Delete
+                                </button>
                               </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
+                    </div>
                     </div>
                   )}
                 </div>
@@ -2013,7 +2129,7 @@ export default function UnifiedAdminDashboard() {
                               <td><div style={{ maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cust.shippingAddress}</div></td>
                               <td><span style={{ fontWeight: 'bold' }}>{cust.totalOrders}</span></td>
                               <td><span style={{ fontWeight: 'bold', color: 'var(--primary)' }}>৳ {cust.totalSpent}</span></td>
-                              <td>{new Date(cust.lastOrderDate).toLocaleDateString()}</td>
+                              <td>{formatDhakaDateTime(cust.lastOrderDate)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2859,40 +2975,79 @@ export default function UnifiedAdminDashboard() {
                     </button>
                   </div>
 
-                  <h3>⚙️ Localization & VAT Settings</h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem' }}>
-                    
-                    <div className="form-group">
-                      <label className="form-label">Business Store Name</label>
-                      <input type="text" className="form-input" value={settings.siteName} onChange={e => setSettings({ ...settings, siteName: e.target.value })} />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">VAT / Tax Tariff Rules (%)</label>
-                      <input type="number" className="form-input" value={settings.vatPercent} onChange={e => setSettings({ ...settings, vatPercent: parseInt(e.target.value) })} />
-                    </div>
-
-                    <div className="admin-grid-2">
-                      <div className="form-group">
-                        <label className="form-label">Site Timezone</label>
-                        <select className="form-input" value={settings.timezone} onChange={e => setSettings({ ...settings, timezone: e.target.value })}>
-                          <option value="Dhaka (GMT+6)">Dhaka (GMT+6)</option>
-                          <option value="London (GMT)">London (GMT)</option>
-                        </select>
+                  <h3>🚫 Blacklisted Phones</h3>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                    Orders from these phone numbers are rejected at checkout.
+                  </p>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const phone = blacklistInput.replace(/[\s-]/g, '');
+                      if (!/^01\d{9}$/.test(phone)) {
+                        showModalAlert('Enter a valid 11-digit Bangladesh mobile number.', 'Validation Error', 'error');
+                        return;
+                      }
+                      if (blacklistedPhones.includes(phone)) {
+                        showModalAlert('That phone is already blacklisted.', 'Already Blacklisted', 'warning');
+                        return;
+                      }
+                      try {
+                        const next = [...blacklistedPhones, phone];
+                        const res = await fetch('/api/settings', {
+                          method: 'PUT',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ blacklistedPhones: next })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || 'Failed to update blacklist');
+                        setBlacklistedPhones(data.blacklistedPhones || next);
+                        setBlacklistInput('');
+                        showModalAlert('Phone added to the blacklist.', 'Blacklist Updated', 'success');
+                      } catch (err) {
+                        showModalAlert(err.message, 'Save Failed', 'error');
+                      }
+                    }}
+                    style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', margin: '1rem 0' }}
+                  >
+                    <input className="form-input" value={blacklistInput} onChange={(e) => setBlacklistInput(e.target.value)} placeholder="01XXXXXXXXX" style={{ flex: '1 1 180px' }} />
+                    <button type="submit" className="btn btn-primary">Add Phone</button>
+                  </form>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
+                    {blacklistedPhones.length === 0 && <div style={{ color: 'var(--text-muted)' }}>No blacklisted phones.</div>}
+                    {blacklistedPhones.map((phone) => (
+                      <div key={phone} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', padding: '0.65rem 0.75rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem' }}>
+                        <strong>{phone}</strong>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                          onClick={async () => {
+                            try {
+                              const next = blacklistedPhones.filter((item) => item !== phone);
+                              const res = await fetch('/api/settings', {
+                                method: 'PUT',
+                                credentials: 'include',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ blacklistedPhones: next })
+                              });
+                              const data = await res.json();
+                              if (!res.ok) throw new Error(data.message || 'Failed to update blacklist');
+                              setBlacklistedPhones(data.blacklistedPhones || next);
+                            } catch (err) {
+                              showModalAlert(err.message, 'Save Failed', 'error');
+                            }
+                          }}
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <div className="form-group">
-                        <label className="form-label">Primary Currency Unit</label>
-                        <input type="text" className="form-input" value={settings.currency} onChange={e => setSettings({ ...settings, currency: e.target.value })} />
-                      </div>
-                    </div>
+                    ))}
+                  </div>
 
-                    <button onClick={() => showModalAlert('System parameters updated!', 'Settings Updated', 'success')} className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: '1rem' }}>
-                      Save Settings
-                    </button>
+                  <hr style={{ margin: '1.5rem 0', borderColor: 'var(--border-color)' }} />
 
-                    <hr style={{ margin: '1.5rem 0', borderColor: 'var(--border-color)' }} />
-
-                    <h3>🔐 Change Admin Password</h3>
+                  <h3>🔐 Change Admin Password</h3>
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
@@ -2937,8 +3092,6 @@ export default function UnifiedAdminDashboard() {
                         Update Admin Password
                       </button>
                     </form>
-
-                  </div>
                 </div>
               )}
 

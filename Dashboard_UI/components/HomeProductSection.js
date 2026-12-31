@@ -78,15 +78,15 @@ export default function HomeProductSection({ initialProducts, initialCategories 
         <div className="floating-categories-box">
           <div className="category-shortcut-grid">
             {categoryTabs.map((category) => (
-              <div
+              <a
                 key={category.name}
                 className="category-shortcut-card"
-                onClick={() => handleCategoryShortcutClick(category.name)}
+                href={category.name === 'All Products' ? '/shop' : `/shop?category=${encodeURIComponent(category.slug || category.name)}`}
               >
                 <span className="category-shortcut-emoji">{category.emoji || '🍇'}</span>
                 <span className="category-shortcut-title">{category.name === 'All Products' ? 'All Products' : (category.name.split(' (')[0] || category.name)}</span>
                 <span className="category-shortcut-sub">{category.name_bn || category.name}</span>
-              </div>
+              </a>
             ))}
           </div>
         </div>

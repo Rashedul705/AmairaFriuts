@@ -64,6 +64,18 @@ export function formatAddress(parts = {}) {
   return values.join(', ');
 }
 
+export function dhakaDateKey(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 export function formatDhakaDateTime(value) {
   if (!value) return '-';
   const date = new Date(value);

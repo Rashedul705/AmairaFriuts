@@ -10,18 +10,36 @@ export default function ShopClient({ initialProducts = [], initialCategories = [
   const [categories, setCategories] = useState(initialCategories);
   const [filteredProducts, setFilteredProducts] = useState(initialProducts);
   const searchParams = useSearchParams();
-  const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'All Products');
+  const requestedCategory = searchParams.get('category') || 'All Products';
+  const matchedCategory = initialCategories.find((category) => {
+    const query = requestedCategory.trim().toLowerCase();
+    return String(category.slug || '').toLowerCase() === query || String(category.name || '').toLowerCase() === query;
+  });
+  const [activeCategory, setActiveCategory] = useState(matchedCategory?.name || (requestedCategory === 'All Products' ? 'All Products' : requestedCategory));
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    if (categories.length > 0) return;
+    const applyCategoryQuery = (list) => {
+      const query = (searchParams.get('category') || '').trim().toLowerCase();
+      if (!query) return;
+      const match = list.find((category) => String(category.slug || '').toLowerCase() === query || String(category.name || '').toLowerCase() === query);
+      if (match?.name) setActiveCategory(match.name);
+    };
+
+    if (categories.length > 0) {
+      applyCategoryQuery(categories);
+      return;
+    }
     fetch('/api/categories')
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) setCategories(data);
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+          applyCategoryQuery(data);
+        }
       })
       .catch(() => {});
-  }, [categories.length]);
+  }, [categories, searchParams]);
 
   const categoryTabs = useMemo(() => {
     const names = categoriesWithProducts(categories, products).map((c) => c.name).filter(Boolean);

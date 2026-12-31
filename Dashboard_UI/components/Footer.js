@@ -7,7 +7,7 @@ import { fetchStoreSettings } from '@/lib/store';
 
 export default function Footer() {
   const pathname = usePathname();
-  const currentYear = new Date().getFullYear();
+  const currentYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', year: 'numeric' }).format(new Date());
   const [categories, setCategories] = useState([]);
   const [storeAddress, setStoreAddress] = useState(DEFAULT_STORE_INFO.address);
 
@@ -48,7 +48,7 @@ export default function Footer() {
               <li><a href="/shop">Fruits Shop</a></li>
               {categories.map((category) => (
                 <li key={category.slug || category.name}>
-                  <a href={`/shop?category=${encodeURIComponent(category.name)}`}>{category.name}</a>
+                  <a href={`/shop?category=${encodeURIComponent(category.slug || category.name)}`}>{category.name}</a>
                 </li>
               ))}
               <li><a href="/gift">Corporate Gifts</a></li>

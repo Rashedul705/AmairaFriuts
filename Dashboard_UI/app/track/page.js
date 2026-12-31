@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { formatDhakaDateTime, paymentMethodLabel, paymentStatusLabel } from '@/lib/orderDisplay';
+import { formatDhakaDateTime, orderStatusLabel, paymentMethodLabel, paymentStatusLabel } from '@/lib/orderDisplay';
 
 const STATUS_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
 
@@ -112,6 +112,14 @@ export default function TrackOrder() {
                     </div>
                   </div>
 
+                  {order.lookup === 'phone' ? (
+                    <div style={{ display: 'grid', gap: '0.5rem' }}>
+                      <div><strong>Status:</strong> {orderStatusLabel(order.order_status)}</div>
+                      <div><strong>Items:</strong> {order.item_count || 0}</div>
+                      <div><strong>Total:</strong> ৳ {order.total || 0}</div>
+                    </div>
+                  ) : (
+                  <>
                   {/* Order Status Timeline (Stepper) */}
                   {!isCancelled ? (
                     <div style={{ marginBottom: '2.5rem', marginTop: '1rem' }}>
@@ -241,6 +249,8 @@ export default function TrackOrder() {
                     </div>
 
                   </div>
+                  </>
+                  )}
 
                 </div>
               );

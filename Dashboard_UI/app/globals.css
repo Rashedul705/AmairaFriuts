@@ -761,6 +761,20 @@ h3 { font-size: 1.6rem; }
   margin-top: 1.5rem;
 }
 
+.admin-order-number,
+.admin-steadfast-btn {
+  white-space: nowrap;
+}
+
+.admin-order-number {
+  display: inline-block;
+  min-width: 5.5rem;
+}
+
+.admin-steadfast-btn {
+  min-width: 8.5rem;
+}
+
 .admin-table {
   width: 100%;
   border-collapse: collapse;
@@ -944,6 +958,8 @@ h3 { font-size: 1.6rem; }
   cursor: pointer;
   text-align: center;
   flex: 0 0 110px;
+  text-decoration: none;
+  color: inherit;
 }
 
 @media (min-width: 640px) {

@@ -161,6 +161,21 @@ const mapPaymentMethod = (paymentMethod) => {
   return 'cash_on_delivery';
 };
 
+const formatDhakaCsvDate = (value) => {
+  if (!value) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date(value));
+  const lookup = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${lookup.year}-${lookup.month}-${lookup.day} ${lookup.hour}:${lookup.minute}`;
+};
+
 const publicOrderView = (order) => ({
   _id: order._id,
   order_number: order.order_number,
@@ -382,6 +397,18 @@ router.get('/track/:query', async (req, res) => {
       return res.status(404).json({ message: 'No orders found matching the tracking details' });
     }
 
+    if (looksLikePhone) {
+      return res.json(orders.map((order) => ({
+        _id: order._id,
+        order_number: order.order_number,
+        order_status: order.order_status,
+        created_at: order.created_at,
+        total: order.total,
+        item_count: (order.items || []).reduce((sum, item) => sum + (Number(item.quantity_kg) || 0), 0),
+        lookup: 'phone'
+      })));
+    }
+
     res.json(orders.map(publicOrderView));
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -479,6 +506,33 @@ router.get('/admin/abandoned-carts', protectAdmin, async (req, res) => {
   try {
     const carts = await AbandonedCart.find({ status: 'Abandoned' }).sort({ lastAttemptedAt: -1 });
     res.json(carts);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+router.delete('/admin/abandoned-carts/:id', protectAdmin, async (req, res) => {
+  try {
+    const deleted = await AbandonedCart.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: 'Abandoned cart not found' });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+router.delete('/admin/abandoned-carts', protectAdmin, async (req, res) => {
+  try {
+    const days = Number(req.query.olderThanDays);
+    if (!Number.isFinite(days) || days < 1) {
+      return res.status(400).json({ message: 'olderThanDays must be a number of at least 1' });
+    }
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const result = await AbandonedCart.deleteMany({
+      status: 'Abandoned',
+      lastAttemptedAt: { $lt: cutoff }
+    });
+    res.json({ success: true, deletedCount: result.deletedCount || 0 });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -586,7 +640,7 @@ router.get('/admin/export.csv', protectAdmin, async (req, res) => {
     const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const rows = orders.map((order) => [
       order.order_number,
-      order.created_at ? new Date(order.created_at).toISOString() : '',
+      formatDhakaCsvDate(order.created_at),
       order.customer_snapshot?.name || '',
       order.customer_snapshot?.phone || '',
       order.customer_snapshot?.district || '',

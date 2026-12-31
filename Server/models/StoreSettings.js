@@ -21,7 +21,7 @@ const storeSettingsSchema = new mongoose.Schema({
   },
   store: {
     name: { type: String, default: 'Amaira Fruits' },
-    address: { type: String, default: 'Banani, Dhaka, Bangladesh' },
+    address: { type: String, default: 'Porsha, Naogaon, Rajshahi, Bangladesh' },
     phone: { type: String, default: '01740414134' },
     email: { type: String, default: 'sales@amairafruits.com' },
     website: { type: String, default: 'amairafruits.com' }

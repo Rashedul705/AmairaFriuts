@@ -82,6 +82,13 @@ const organizationJsonLd = {
     areaServed: 'BD',
     availableLanguage: ['English', 'Bengali'],
   },
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Porsha',
+    addressLocality: 'Naogaon',
+    addressRegion: 'Rajshahi',
+    addressCountry: 'BD',
+  },
   sameAs: [
     'https://www.facebook.com/amairafruits',
   ],

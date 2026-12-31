@@ -2813,6 +2813,52 @@ export default function UnifiedAdminDashboard() {
               {/* =============================================================== */}
               {activeMenu === 'Settings' && (
                 <div style={{ maxWidth: '600px' }}>
+                  <h3>🏪 Store Information</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem', marginBottom: '2rem' }}>
+                    <div className="form-group">
+                      <label className="form-label">Store Name</label>
+                      <input type="text" className="form-input" value={storeInfo.name} onChange={e => setStoreInfo({ ...storeInfo, name: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Store Address</label>
+                      <input type="text" className="form-input" value={storeInfo.address} onChange={e => setStoreInfo({ ...storeInfo, address: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Phone</label>
+                      <input type="text" className="form-input" value={storeInfo.phone} onChange={e => setStoreInfo({ ...storeInfo, phone: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Email</label>
+                      <input type="email" className="form-input" value={storeInfo.email} onChange={e => setStoreInfo({ ...storeInfo, email: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Website</label>
+                      <input type="text" className="form-input" value={storeInfo.website} onChange={e => setStoreInfo({ ...storeInfo, website: e.target.value })} />
+                    </div>
+                    <button
+                      onClick={async () => {
+                        try {
+                          const res = await fetch('/api/settings', {
+                            method: 'PUT',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ store: storeInfo })
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.message || 'Failed to save store information');
+                          setStoreInfo(normalizeStoreInfo(data.store));
+                          showModalAlert('Store information saved.', 'Store Information Saved', 'success');
+                        } catch (err) {
+                          showModalAlert(err.message, 'Save Failed', 'error');
+                        }
+                      }}
+                      className="btn btn-primary"
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      Save Store Information
+                    </button>
+                  </div>
+
                   <h3>⚙️ Localization & VAT Settings</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1.5rem' }}>
                     

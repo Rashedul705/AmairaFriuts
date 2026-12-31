@@ -1,6 +1,6 @@
 export const DEFAULT_STORE_INFO = {
   name: 'Amaira Fruits',
-  address: 'Banani, Dhaka, Bangladesh',
+  address: 'Porsha, Naogaon, Rajshahi, Bangladesh',
   phone: '01740414134',
   email: 'sales@amairafruits.com',
   website: 'amairafruits.com',

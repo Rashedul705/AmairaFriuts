@@ -1,11 +1,18 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { DEFAULT_STORE_INFO, normalizeStoreInfo } from '@/lib/orderDisplay';
+import { fetchStoreSettings } from '@/lib/store';
 
 export default function Contact() {
   const [loading, setLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedData, setSubmittedData] = useState({ name: '', message: '' });
+  const [storeInfo, setStoreInfo] = useState(DEFAULT_STORE_INFO);
+
+  useEffect(() => {
+    fetchStoreSettings().then((settings) => setStoreInfo(normalizeStoreInfo(settings.store)));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -57,9 +64,8 @@ export default function Contact() {
           <div>
             <h3 style={{ marginBottom: '1.5rem' }}>Office Address</h3>
             <p style={{ marginBottom: '1.5rem' }}>
-              <strong>Amaira Fruits Ltd.</strong><br />
-              Road 11, Banani, Dhaka-1213,<br />
-              Bangladesh.
+              <strong>{storeInfo.name}</strong><br />
+              {storeInfo.address}
             </p>
             <h3 style={{ marginBottom: '1rem' }}>Direct Support</h3>
             <p style={{ marginBottom: '0.5rem' }}>📞 Phone: <strong>+880 1740-414134</strong></p>
